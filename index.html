@@ -1,87 +1,51 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-    <title>3D Volume Viewer</title>
-    <style>
-      body {
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        background: #222;
-        color: #eee;
-        font-family: sans-serif;
-      }
-      #container {
-        margin-top: 0.2em;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-      }
-      #gl {
-        border: 1px solid #080606;
-        background: #000;
-      }
-      h1 {
-        margin-bottom: 0.2em;
-      }
-    </style>
-  </head>
-  <body>
-    <h1>3D Volume Viewer</h1>
-    <p> 3d reconstruction of the ultrasound scan of the bicep brachii muscle</p>
-    <div id="container">
-      <canvas id="gl" width="640" height="640"></canvas>
-    </div>
-    <script type="module">
-      import { Niivue, SHOW_RENDER, SLICE_TYPE } from "https://unpkg.com/@niivue/niivue@0.57.0/dist/index.js";
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo, Map, Move: how a robot could scan your arm</title>
+<meta name="description" content="A playful, interactive course on ultrasound imaging, 3D medical image segmentation and registration, and robotic control, from first ideas to technical detail.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<script>try{var t=JSON.parse(localStorage.getItem('emm-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/css/site.css">
+<script defer src="assets/js/core.js"></script>
+<script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/phantoms.js"></script>
+<script defer src="assets/js/capstone.js"></script>
+</head>
+<body data-ch="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><b>Echo</b>, <b>Map</b>, <b>Move</b></a><nav aria-label="Chapters"><a href="ultrasound.html">1. Echo</a><a href="imaging.html">2. Map</a><a href="robotics.html">3. Move</a><a href="capstone.html">4. Together</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<main id="main">
+<div class="hero"><div class="hero-in">
+<div class="hero-copy">
+<h1>How could a robot scan your arm?</h1>
+<p>It has to hear echoes, make sense of a grainy picture, and press gently on someone who will not hold still. Learn all three by playing with simulations you can push, break and fix.</p>
+<div class="btns"><a class="btn" href="ultrasound.html">Start with sound</a><a class="btn alt" href="capstone.html">See the finished robot</a></div>
+</div>
+<figure class="demo" data-demo="hero"><figcaption class="vh"><h3>Robot scanning an arm</h3><p>Move the pointer around the arm. What lies under the skin stays hidden until sound reaches it.</p></figcaption></figure>
+</div></div>
+<div class="wrap">
+<section id="chapters">
+<h2>Three abilities, then one robot</h2>
+<ol class="path">
+<li data-ch="echo"><h3><a href="ultrasound.html">Echo</a></h3><div><p>See inside the body with sound. Ping tissue, steer a beam with nothing but timing, find an artery, and listen to blood flow.</p><p class="topics">Waves, echoes, resolution, beamforming, B-mode, artefacts, Doppler, 3D ultrasound</p><div class="go"><a class="btn" href="ultrasound.html">Open chapter 1</a><span class="count" data-count="wave echo tradeoff beam pipeline scanner doppler sweep" data-total="13"></span></div></div></li>
+<li data-ch="map"><h3><a href="imaging.html">Map</a></h3><div><p>Turn a box of numbers into anatomy. Outline an organ, look inside a neural network, and line up two scans that look nothing alike.</p><p class="topics">Volumes, thresholds, region growing, level sets, U-Net, Dice, mutual information, deformable registration, ICP</p><div class="go"><a class="btn" href="imaging.html">Open chapter 2</a><span class="count" data-count="volume threshold seglab unet metrics match pyramid warp icp" data-total="15"></span></div></div></li>
+<li data-ch="move"><h3><a href="robotics.html">Move</a></h3><div><p>Make a machine that is precise and kind. Untangle joint angles, tune a controller, and follow a breathing patient with a steady touch.</p><p class="topics">Kinematics, planning, trajectories, PID, dynamics, force control, Kalman filter, visual servoing</p><div class="go"><a class="btn" href="robotics.html">Open chapter 3</a><span class="count" data-count="fk ik cspace traj pid dynamics force kalman" data-total="13"></span></div></div></li>
+<li><h3><a href="capstone.html">Together</a></h3><div><p>Switch on seeing, understanding and moving one at a time, until a robot follows an artery on its own.</p><div class="go"><a class="btn" href="capstone.html">Open the finale</a><span class="count" data-count="autoscan" data-total="3"></span></div></div></li>
+</ol>
+</section>
+<section id="how">
+<h2>How to use this</h2>
+<div class="how">
+<div><h3>Play first</h3><p>Every idea comes with something to drag or tune. Try it before you read the explanation. Breaking things is encouraged.</p></div>
+<div><h3>Dig when curious</h3><p>The main text needs no maths. Sections called “Under the hood” hold the equations, algorithms and practical traps.</p></div>
+<div><h3>Take the challenges</h3><p>Small goals under each demo tick themselves off. Progress stays in your browser. <button class="btn alt" type="button" data-reset hidden>Clear my progress</button></p></div>
+</div>
+</section>
+</div>
+</main>
 
-      
-      // Path to your NIfTI file in the data folder
-      const volumeList = [
-        //{ url: "./data/sub-01_s_MVC_pre-g_crop_370_520_100.nii.gz" }
-        { url: "./data/New_device_test_Bicep_Crop_232_190_96.nii.gz" }
-
-      ];
-      var nv = new Niivue({ isResizeCanvas: false });
-      // Attach to canvas and load the volume
-      await nv.attachTo("gl");
-      await nv.loadVolumes(volumeList);
-      nv.setSliceType(nv.sliceTypeRender)
-      // Set to multiplanar view
-      // nv.setSliceType(nv.sliceTypeMultiplanar);
-      // Set to auto layout
-      // nv.setMultiplanarLayout(0);
-      // Always show volume render with slices
-      // nv.opts.multiplanarShowRender = SHOW_RENDER.ALWAYS;
-      // nv.opts.isColorbar = true;
-      // Enable equal size tiles
-      // nv.opts.multiplanarEqualSize = true;
-      // Set hero image fraction (0.0 to 1.0)
-      // 0.0 = no hero, 1.0 = hero takes maximum space
-      //nv.setHeroImage(0.7);
-      const renderWithAxial = [
-        // left
-        { sliceType: SLICE_TYPE.RENDER, position: [0, 0, 0.5, 1.0] },
-        // right-top
-        { sliceType: SLICE_TYPE.AXIAL, position: [0.5, 0, 0.5, 0.3] },
-        // Right-bottom-1
-        { sliceType: SLICE_TYPE.SAGITTAL, position: [0.5, 0.3, 0.25, 0.7] },
-        // Right-bottom-2
-        { sliceType: SLICE_TYPE.CORONAL, position: [0.75, 0.3, 0.25, 0.7] }
-        ];
-
-      // Apply the custom layout
-      // nv.setCustomLayout(renderWithAxial);
-      // Set clip plane
-      nv.setClipPlane([0.35, 270, 0]);
-      nv.setClipPlaneColor([0.5, 0.5, 1, 0.5]); // [r, g, b, a]
-      // Apply changes
-      nv.drawScene();
-    </script>
-    <p> Volume size: 60 x 65 x 180 mm </p>
-    <p> Acquired with 3d ultrasound scanner and a linear Telemed ultrasound transducer. </p>
-  </body>
+<footer><div class="wrap"><p>For learning only. The simulations are simplified on purpose and are not medical advice, a diagnostic tool, or a safety reference for real robots.</p></div></footer>
+</body>
 </html>
