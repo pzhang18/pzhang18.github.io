@@ -1,10 +1,10 @@
 /* Chapter 1 demos: sound, echoes, beams, images, flow, 3-D sweeps. */
 (function () {
   'use strict';
-  const { TAU, clamp, lerp, map, rng, rad, deg, smooth } = EMM.m, D = EMM.d, S = EMM.scope, { T, BMode } = EMM.us, Arm = EMM.arm;
+  const { TAU, clamp, lerp, map, rng, rad, deg, smooth } = SI.m, D = SI.d, S = SI.scope, { T, BMode } = SI.us, Arm = SI.arm;
 
   /* ---- 1. particles in a longitudinal wave ---- */
-  EMM.demo('wave', (d) => {
+  SI.demo('wave', (d) => {
     const v = d.view({ scope: true, ratio: 3, minH: 230, maxH: 320, label: 'Particles of tissue bunching and spreading as a sound wave passes' });
     const C = { air: 343, fat: 1450, tissue: 1540, muscle: 1580, bone: 3500 }, WMM = 3; let ph = 0, pts = [];
     const f = d.slider('Frequency', { min: 1, max: 15, step: 0.5, value: 2, unit: 'MHz' }, upd), m = d.select('Travelling through', [['air', 'Air (343 m/s)'], ['fat', 'Fat (1,450 m/s)'], ['tissue', 'Soft tissue (1,540 m/s)'], ['muscle', 'Muscle (1,580 m/s)'], ['bone', 'Bone (about 3,500 m/s)']], 'tissue', upd);
@@ -24,7 +24,7 @@
   });
 
   /* ---- 2. pulse–echo through a stack of layers ---- */
-  EMM.demo('echo', (d) => {
+  SI.demo('echo', (d) => {
     const v = d.view({ scope: true, ratio: 2.05, minH: 330, maxH: 430, label: 'A pulse travelling through tissue layers with an echo trace below' });
     const M = { gel: ['Gel', 1.5, 1500, '#2f6f8f'], fat: ['Fat', 1.38, 1450, '#b99a55'], muscle: ['Muscle', 1.7, 1580, '#8f3f3d'], blood: ['Blood', 1.61, 1570, '#a3262b'], liver: ['Liver', 1.65, 1560, '#7b4a33'], bone: ['Bone', 7.8, 3500, '#d9cfb8'], air: ['Air', 0.0004, 343, '#33414d'] };
     const lay = ['fat', 'muscle', 'bone'], th = [9, 15, 14], opts = Object.entries(M).map(([k, q]) => [k, q[0]]);
@@ -56,7 +56,7 @@
   });
 
   /* ---- 3. frequency trade-off on a test phantom ---- */
-  EMM.demo('tradeoff', (d) => {
+  SI.demo('tradeoff', (d) => {
     const v = d.view({ scope: true, ratio: 1.35, minH: 320, maxH: 520, label: 'Simulated ultrasound image of a test phantom with wires and cysts' }), B = new BMode(200, 300), W = 60, Z = 100;
     const wires = [[-14, 16], [-12.9, 16], [-14, 40], [-14, 64], [-14, 88], [4, 12], [4, 13], [4, 30], [4, 31.4]], cy = [[18, 26, 4], [18, 52, 5], [18, 82, 6]];
     const mat = (x, y) => { for (const q of wires) if (Math.abs(x - q[0]) < 0.2 && Math.abs(y - q[1]) < 0.2) return T.WIRE; for (const q of cy) if ((x - q[0]) ** 2 + (y - q[1]) ** 2 < q[2] ** 2) return T.CYST; return T.TISSUE; };
@@ -71,7 +71,7 @@
   });
 
   /* ---- 4. beamforming ---- */
-  EMM.demo('beam', (d) => {
+  SI.demo('beam', (d) => {
     const v = d.view({ scope: true, ratio: 1.55, minH: 320, maxH: 540, label: 'Wavefronts from an array of elements adding up at a focal point' });
     const GW = 190, GH = 122, buf = D.buffer(GW, GH), Wl = 48; /* view is 48 wavelengths wide */ let foc = { x: 0, y: 17 }, t = 0, els = [], dist = null, dirty = true, pat = null;
     const n = d.slider('Elements firing', { min: 1, max: 48, value: 24 }, geo), pitch = d.slider('Spacing between elements', { min: 0.25, max: 2, step: 0.05, value: 0.5, unit: 'λ' }, geo), mode = d.seg('Delays', [['focus', 'Focus on the dot'], ['steer', 'Steer flat wave'], ['none', 'All at once']], 'focus', geo, true), show = d.seg('Show', [['pulse', 'Moving pulses'], ['beam', 'Beam strength']], 'pulse', geo), apo = d.toggle('Fire the edges more softly (apodisation)', false, geo), say = d.say();
@@ -97,12 +97,12 @@
   });
 
   /* ---- 5. from raw signal to gray pixels ---- */
-  EMM.demo('pipeline', (d) => {
+  SI.demo('pipeline', (d) => {
     const v = d.view({ scope: true, ratio: 2.1, minH: 320, maxH: 420, label: 'One scan line at each processing step' }), n = 1400, Z = 40, f0 = 5, r = rng(11);
     const walls = [[6, 0.9], [13, 0.35], [14.2, 0.35], [21, 0.5], [27, 0.45], [33, 0.8]], sc = Array.from({ length: 420 }, () => [r() * Z, r.gauss() * 0.055]).filter((p) => p[0] < 21 || p[0] > 27), all = [...walls, ...sc], att = 0.5, rf = new Float32Array(n), z = (i) => (i / n) * Z;
     for (let i = 0; i < n; i++) { let a = 0; const zi = z(i); for (const [zz, s] of all) { const u = zi - zz; if (Math.abs(u) < 1.1) a += s * Math.exp(-((u / 0.34) ** 2)) * Math.cos((TAU * 2 * f0 * u) / 1.54) * 10 ** ((-2 * att * f0 * (zz / 10)) / 20); } rf[i] = a; }
     const tgc = rf.map((a, i) => a * 10 ** ((2 * att * f0 * (z(i) / 10)) / 20)); // demodulate: shift to baseband, low-pass, magnitude
-    const I = new Float32Array(n), Q = new Float32Array(n); for (let i = 0; i < n; i++) { const p = (TAU * 2 * f0 * z(i)) / 1.54; I[i] = 2 * tgc[i] * Math.cos(p); Q[i] = -2 * tgc[i] * Math.sin(p); } const bi = EMM.m.blur(I, n, 1, 4.4, 0), bq = EMM.m.blur(Q, n, 1, 4.4, 0), env = bi.map((a, i) => Math.hypot(a, bq[i])), mx = Math.max(...env);
+    const I = new Float32Array(n), Q = new Float32Array(n); for (let i = 0; i < n; i++) { const p = (TAU * 2 * f0 * z(i)) / 1.54; I[i] = 2 * tgc[i] * Math.cos(p); Q[i] = -2 * tgc[i] * Math.sin(p); } const bi = SI.m.blur(I, n, 1, 4.4, 0), bq = SI.m.blur(Q, n, 1, 4.4, 0), env = bi.map((a, i) => Math.hypot(a, bq[i])), mx = Math.max(...env);
     const st = d.seg('Processing step', [['rf', '1. Raw echo'], ['tgc', '2. Turn up the late echoes'], ['env', '3. Trace the outline'], ['log', '4. Squeeze loud and quiet'], ['img', '5. Paint the image']], 'rf', upd, true), dr = d.slider('Dynamic range', { min: 20, max: 80, step: 1, value: 55, unit: 'dB' }, upd), say = d.say(), seen = new Set(); let strip = D.buffer(n, 1), B = null;
     const TXT = { rf: 'The raw signal wiggles millions of times a second and fades with depth. The strip underneath is this same signal shown as brightness.', tgc: 'Each echo is amplified according to how late it arrived. Now the deep wall is as tall as the shallow one deserves.', env: 'We care how strong an echo is, not how it wiggles. Demodulation strips the carrier wave and keeps the outline.', log: 'Echo strengths span a factor of thousands. A logarithm squeezes them into the few hundred grays a screen can show. Try the dynamic range slider.', img: 'Repeat for a couple of hundred neighbouring lines, put them side by side, and you have a B-mode image: B for brightness.' };
     const sig = (k) => { if (k === 'rf') return Array.from(rf); if (k === 'tgc') return Array.from(tgc); if (k === 'env') return Array.from(env); return Array.from(env, (e) => clamp((20 * Math.log10(e / mx + 1e-9) + dr.v) / dr.v, 0, 1)); };
@@ -110,13 +110,13 @@
       if (st.v === 'img') { B = B || new BMode(200, 260); const cyst = (x, y) => (Math.abs(y - 6) < 0.25 || Math.abs(y - 33) < 0.35 || (Math.abs(y - 13 - 0.6 * Math.sin(x / 6)) < 0.2) || (Math.abs(y - 14.2 - 0.6 * Math.sin(x / 6)) < 0.2) ? T.FASCIA : (x / 11) ** 2 + ((y - 24) / 3) ** 2 < 1 ? T.CYST : T.TISSUE); B.run({ x: 0, y: 0, ang: Math.PI / 2, width: 60, depth: Z, f: 8, mat: cyst, first: T.TISSUE, dr: dr.v, gain: -4, frozen: true }); } }
     v.draw = (g, w, h) => {
       if (st.v === 'img' && B) { g.drawImage(B.buf.c, 0, 0, w, h); D.line(g, [[w / 2, 0], [w / 2, h]], S.orange, 1.5); D.text(g, 'the line from steps 1 to 4', w / 2 + 8, 16, { size: 14, color: '#fff', halo: S.bg }); return; }
-      const box = { x: 26, y: 34, w: w - 52, h: h - 120 }, lin = st.v === 'rf' || st.v === 'tgc', m = st.v === 'log' ? 1 : Math.max(...cur.map(Math.abs)); EMM.plot(v, g, box, { xr: [0, Z], yr: lin ? [-m, m] : [0, m], yt: [0], yf: () => '', xt: [0, 10, 20, 30, 40], xf: (q) => q + ' mm', yl: st.v === 'log' ? 'Loudness (log scale)' : 'Signal', series: [{ pts: cur.map((y, i) => [z(i), y]), color: S.blue, w: 1.6 }], hover: false });
+      const box = { x: 26, y: 34, w: w - 52, h: h - 120 }, lin = st.v === 'rf' || st.v === 'tgc', m = st.v === 'log' ? 1 : Math.max(...cur.map(Math.abs)); SI.plot(v, g, box, { xr: [0, Z], yr: lin ? [-m, m] : [0, m], yt: [0], yf: () => '', xt: [0, 10, 20, 30, 40], xf: (q) => q + ' mm', yl: st.v === 'log' ? 'Loudness (log scale)' : 'Signal', series: [{ pts: cur.map((y, i) => [z(i), y]), color: S.blue, w: 1.6 }], hover: false });
       g.imageSmoothingEnabled = true; g.drawImage(strip.c, 0, 0, n, 1, box.x, h - 48, box.w, 34); D.ring(g, -99, -99, 1, S.line);
     }; upd();
   });
 
   /* ---- 6. scan the virtual arm ---- */
-  EMM.demo('scanner', (d) => {
+  SI.demo('scanner', (d) => {
     d.cols(2, 1); const a = d.view({ scope: true, ratio: 1.12, minH: 300, maxH: 460, label: 'Cross-section of an upper arm with a movable probe' }), b = d.view({ scope: true, ratio: 1.12, minH: 300, maxH: 460, label: 'Live simulated ultrasound image' }), B = new BMode(150, 230), W = 38, Z = 48; let phi = rad(-62), t = 0;
     const press = d.slider('Pressure on the skin', { min: 0, max: 10, step: 0.5, value: 2, unit: 'N' }), tilt = d.slider('Tilt', { min: -30, max: 30, value: 0, unit: '°' }), f = d.slider('Frequency', { min: 4, max: 14, step: 0.5, value: 9, unit: 'MHz' }), lab = d.toggle('Name what I am looking at', true), say = d.say(); let hold = 0;
     const pose = () => { const s = Arm.surf(phi), n = s.n, ang = n + Math.PI + rad(tilt.v), ind = press.v * 0.55; return { x: s.x - Math.cos(n) * (ind - 0.3), y: s.y - Math.sin(n) * (ind - 0.3), ang, n, lift: press.v < 0.5 }; };
@@ -136,7 +136,7 @@
   });
 
   /* ---- 7. Doppler ---- */
-  EMM.demo('doppler', (d) => {
+  SI.demo('doppler', (d) => {
     const a = d.view({ scope: true, ratio: 3.1, minH: 190, maxH: 270, label: 'Vessel with flowing blood cells crossed by an ultrasound beam' }), b = d.view({ scope: true, ratio: 3.1, minH: 200, maxH: 270, label: 'Doppler spectrum over time' }), f0 = 5e6, c = 1540, r = rng(5);
     const ang = d.slider('Angle between beam and flow', { min: 0, max: 120, value: 50, unit: '°' }), vel = d.slider('Peak blood speed', { min: 10, max: 150, step: 5, value: 60, unit: 'cm/s' }), prf = d.slider('Pulses per second (PRF)', { min: 2, max: 12, step: 0.5, value: 9, unit: 'kHz' }), [rs, rn, rv] = d.read('Doppler shift at the peak', 'Nyquist limit (PRF ÷ 2)', 'Speed the machine reports'), say = d.say(); let t = 0, au = null;
     const cells = Array.from({ length: 150 }, () => ({ x: r(), y: r() * 2 - 1 })), wave = (q) => { const p = (q * 1.1) % 1; return 0.18 + 0.82 * Math.exp(-(((p - 0.17) / 0.075) ** 2)) + 0.22 * Math.exp(-(((p - 0.45) / 0.12) ** 2)); };
@@ -155,7 +155,7 @@
   });
 
   /* ---- 8. freehand 3-D ultrasound ---- */
-  EMM.demo('sweep', (d) => {
+  SI.demo('sweep', (d) => {
     const v = d.view({ scope: true, ratio: 1.75, minH: 330, maxH: 500, label: 'Image slices from a hand-held sweep stacked in three dimensions' }), NS = 34, r = rng(21); let yaw = -0.75, pit = 0.42, last = null;
     const wob = Array.from({ length: NS }, (_, i) => { const u = i / (NS - 1); return { z: 60 * (u + 0.055 * Math.sin(u * 9) + 0.02 * Math.sin(u * 23)), x: 5 * Math.sin(u * 7 + 0.4), y: 1.4 * Math.sin(u * 11), roll: rad(15) * Math.sin(u * 8 + 1), nx: r.gauss() * 0.15, ny: r.gauss() * 0.15 }; }), ves = (z) => [7 * Math.sin(z / 19), 20 + 5 * Math.cos(z / 15)];
     const n = d.slider('Sweep progress', { min: 1, max: NS, value: 20, fmt: (q) => `${q} of ${NS} slices` }), mode = d.seg('How do we know where each slice was?', [['none', 'Guess: straight and steady'], ['track', 'Track the probe']], 'none', null, true), cal = d.slider('Calibration error', { min: 0, max: 10, step: 0.5, value: 8, unit: 'mm' }), [re] = [d.read('Average error of the rebuilt vessel')], say = d.say();
@@ -171,5 +171,19 @@
       D.line(g, [[14, 18], [34, 18]], S.aqua, 4); D.text(g, 'true vessel', 42, 18, { size: 14, color: S.ink }); D.line(g, [[14, 40], [34, 40]], S.orange, 4); D.text(g, 'rebuilt vessel', 42, 40, { size: 14, color: S.ink }); D.text(g, 'drag to turn', w - 14, h - 16, { align: 'right', size: 13, color: S.muted });
       re.set(e.toFixed(1) + ' mm', e < 1 ? 'good' : e > 4 ? 'crit' : ''); if (e < 0.5 && n.v === NS) d.done('sub'); cal.input.disabled = mode.v === 'none'; say(mode.v === 'none' ? 'A human hand is neither straight nor steady, so stacking slices evenly bends the vessel. Switch tracking on.' : cal.v > 0.5 ? 'Tracking knows where the <em>sensor</em> is, but the picture forms a little way off. That fixed offset is what probe calibration measures. Slide the error down.' : 'Tracked and calibrated: the rebuilt vessel sits right on the true one. The tiny leftover is tracker noise.');
     };
+  });
+
+  /* ---- 9. probe shapes, on the abdomen used in the other chapters ---- */
+  SI.demo('probes', (d) => {
+    d.cols(2, 1); const B = SI.body, a = d.view({ scope: true, ratio: 4 / 3, minH: 240, label: 'Slice through the abdomen with the probe on the skin' }), b = d.view({ scope: true, ratio: 4 / 3, minH: 240, label: 'Ultrasound image from this position' }), mat = SI.us.abdomenMat(), W = 288, pic = B.tint(B.hu(W), B.groups(B.ab, W, W * 0.75, 360 / W), W, W * 0.75, -160, 240, 0.55);
+    const PR = { curved: { n: 'Curved array', fan: rad(64), Rc: 52, width: 58, f: 3.5, t: 'Wide view at depth from a modest contact area. The standard probe for the abdomen and for pregnancy.' }, linear: { n: 'Linear array', fan: 0, Rc: 0, width: 48, f: 9, t: 'Straight, parallel beams at high frequency. Crisp near the skin, blind at depth. Made for vessels, thyroid, muscles and tendons.' }, phased: { n: 'Phased array', fan: rad(84), Rc: 9, width: 16, f: 3, t: 'A tiny footprint that steers its beam electronically. It looks between two ribs and then spreads out, which is how the heart is scanned.' } };
+    let phi = rad(-118), dirty = true, img = null; const ty = d.seg('Probe', Object.entries(PR).map(([k, q]) => [k, q.n]), 'curved', () => { f.set(PR[ty.v].f); dirty = true; }, true), f = d.slider('Frequency', { min: 2, max: 12, step: 0.5, value: 3.5, unit: 'MHz' }, () => (dirty = true)), dp = d.slider('Depth shown', { min: 40, max: 180, step: 10, value: 150, unit: 'mm' }, () => (dirty = true)), tl = d.slider('Tilt', { min: -35, max: 35, value: 0, unit: '°' }, () => (dirty = true)), [rw, rl] = d.read('Width of the view at full depth', 'Lateral resolution, mid-depth'), say = d.say();
+    const skin = (q) => { let lo = 40, hi = 200; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (B.ab(m * Math.cos(q), m * Math.sin(q)) === 0) hi = m; else lo = m; } return [lo * Math.cos(q), lo * Math.sin(q)]; }, pose = () => { const p = skin(phi), u = skin(phi - 0.05), v = skin(phi + 0.05), n = Math.atan2(v[1] - u[1], v[0] - u[0]) + Math.PI / 2; return { x: p[0] + Math.cos(n) * 2, y: p[1] + Math.sin(n) * 2, ang: n + rad(tl.v) }; }, sim = new BMode(150, 280);
+    a.drag({ hit: () => 0, move: (_, x, y) => { let q = Math.atan2(y - a.h / 2, x - a.w / 2); if (q > Math.PI / 2) q -= TAU; phi = clamp(q, -Math.PI - 0.42, 0.42); dirty = true; }, key: (dx) => { phi = clamp(phi + dx * 0.04, -Math.PI - 0.42, 0.42); dirty = true; } }); const PW = 320, PH = 240;
+    function run() { const P = PR[ty.v], p = { ...pose(), fan: P.fan, Rc: P.Rc, width: P.width, depth: dp.v, f: f.v, mat, gain: 8, floor: -100, frozen: true, fnum: 2.4, focus: dp.v * 0.5 }; sim.run(p); img = SI.us.sector(sim, p, PW, PH, (dp.v * 1.04) / PH, img); d.p = p; dirty = false; }
+    const reach = (p, q) => { const u = q[0] - p.x, w = q[1] - p.y, l = u * Math.sin(p.ang) - w * Math.cos(p.ang), z = u * Math.cos(p.ang) + w * Math.sin(p.ang); return z > 5 && Math.hypot(u, w) < p.depth - 8 && (p.fan ? Math.abs(Math.atan2(l, z + p.Rc)) < p.fan / 2 - 0.12 : Math.abs(l) < p.width / 2 - 4); };
+    a.draw = (g, w, h) => { if (dirty) run(); const p = d.p, k = w / 360, P = (l, z) => [w / 2 + (p.x + Math.sin(p.ang) * l + Math.cos(p.ang) * z) * k, h / 2 + (p.y - Math.cos(p.ang) * l + Math.sin(p.ang) * z) * k]; g.imageSmoothingEnabled = true; g.drawImage(pic.c, 0, 0, w, h); const pts = []; if (p.fan) { for (let i = 0; i <= 16; i++) { const q = (i / 16 - 0.5) * p.fan; pts.push(P(Math.sin(q) * p.Rc, Math.cos(q) * p.Rc - p.Rc)); } for (let i = 16; i >= 0; i--) { const q = (i / 16 - 0.5) * p.fan, r = p.Rc + p.depth; pts.push(P(Math.sin(q) * r, Math.cos(q) * r - p.Rc)); } } else pts.push(P(-p.width / 2, 0), P(p.width / 2, 0), P(p.width / 2, p.depth), P(-p.width / 2, p.depth)); g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.fillStyle = 'rgb(255 255 255 / .14)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); const c = P(0, 0); g.save(); g.translate(...c); g.rotate(p.ang - Math.PI / 2); const q = (p.width / 2) * k; g.fillStyle = '#dfe8ee'; g.beginPath(); g.moveTo(-q, 0); g.lineTo(q, 0); g.lineTo(q, -8); g.lineTo(6, -18); g.lineTo(6, -34); g.lineTo(-6, -34); g.lineTo(-6, -18); g.lineTo(-q, -8); g.closePath(); g.fill(); g.restore(); D.dot(g, ...P(-p.width / 2, 2), 4.5, S.orange); D.text(g, 'drag the probe along the skin', 10, h - 14, { size: 13, color: S.ink, halo: S.bg }); D.text(g, 'true anatomy', 10, 16, { size: 14, color: '#fff', halo: S.bg }); };
+    b.draw = (g, w, h) => { if (dirty) run(); const p = d.p; g.imageSmoothingEnabled = true; g.drawImage(img.c, 0, 0, w, h); D.dot(g, w / 2 - ((p.width / 2) * h) / (p.depth * 1.04) - 9, 12, 4.5, S.orange); for (let z = 50; z < p.depth; z += 50) D.text(g, z / 10 + ' cm', w - 10, (z / (p.depth * 1.04)) * h, { size: 13, align: 'right', color: S.muted }); D.text(g, 'ultrasound', 10, 16, { size: 14, color: '#fff', halo: S.bg });
+      rw.set((p.fan ? 2 * (p.Rc + p.depth) * Math.sin(p.fan / 2) : p.width).toFixed(0) + ' mm'); rl.set((((1.54 / f.v) * 2.4) * 1).toFixed(1) + ' mm'); const kid = reach(p, [-76, 50]), gb = reach(p, [-38, 10]); if (kid && f.v <= 5) d.done('kidney'); if (ty.v === 'phased' && gb && f.v <= 5) d.done('small'); say(`<strong>${PR[ty.v].n}.</strong> ${PR[ty.v].t}` + (f.v > 6 && dp.v > 90 ? ' At this frequency the deep half of the image is only noise.' : '')); };
   });
 })();

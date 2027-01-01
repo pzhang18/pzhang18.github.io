@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Glossary: Echo, Map, Move</title>
-<meta name="description" content="Plain-language definitions of terms from ultrasound imaging, medical image analysis and robotics.">
+<title>Glossary of medical imaging, segmentation and registration terms | Seeing Inside</title>
+<meta name="description" content="Plain-language definitions of terms from CT, MRI, ultrasound, medical image segmentation, neural networks and image registration.">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<script>try{var t=JSON.parse(localStorage.getItem('emm-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="assets/css/site.css">
 <script defer src="assets/js/core.js"></script>
 <script defer src="assets/js/glossary.js"></script>
 </head>
-<body data-ch="">
+<body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="top-in"><a class="brand" href="index.html"><b>Echo</b>, <b>Map</b>, <b>Move</b></a><nav aria-label="Chapters"><a href="ultrasound.html">1. Echo</a><a href="imaging.html">2. Map</a><a href="robotics.html">3. Move</a><a href="capstone.html">4. Together</a><a href="glossary.html" aria-current="page">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html">CT</a><a href="mri.html">MRI</a><a href="ultrasound.html">Ultrasound</a><a href="segmentation.html">Segmentation</a><a href="registration.html">Registration</a><a href="glossary.html" aria-current="page">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
 <div class="wrap chapter">
 <aside class="toc" aria-label="On this page"></aside>
 <main id="main">
 <header class="lede">
 <h1>Glossary</h1>
-<p>Every dotted word in the chapters, explained in a sentence or two.</p>
-<label class="vh" for="gf">Filter terms</label>
-<input class="filter" id="gf" type="search" placeholder="Filter terms" autocomplete="off">
+<p>Every underlined term from the chapters, explained in a sentence or two.</p>
+<div class="gbar"><label>Search<input class="filter" id="gf" type="search" autocomplete="off"></label>
+<label>Chapter<select class="sel" id="gc"><option value="">All chapters</option><option value="ct.html">CT</option><option value="mri.html">MRI</option><option value="ultrasound.html">Ultrasound</option><option value="segmentation.html">Segmentation</option><option value="registration.html">Registration</option></select></label></div>
 <p id="gn" role="status"></p>
 </header>
 <dl class="gl" id="gl"></dl>
@@ -29,6 +29,6 @@
 
 </main>
 </div>
-<footer><div class="wrap"><p>For learning only. The simulations are simplified on purpose and are not medical advice, a diagnostic tool, or a safety reference for real robots.</p></div></footer>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
 </body>
 </html>

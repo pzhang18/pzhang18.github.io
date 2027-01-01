@@ -1,11 +1,11 @@
-/* Shared phantoms: a small B-mode simulator, a virtual upper arm, and a robot to scan it. */
+/* The B-mode ultrasound simulator and a virtual upper arm to scan with it. */
 (function () {
   'use strict';
-  const { clamp, rng, TAU, lerp } = EMM.m, D = EMM.d;
+  const { clamp, rng, TAU, lerp } = SI.m, D = SI.d;
 
   /* z: acoustic impedance (MRayl) · echo: backscatter level (dB) · att: dB/cm/MHz, one way */
   const T = {
-    AIR: 0, GEL: 1, SKIN: 2, FAT: 3, MUSCLE: 4, FASCIA: 5, BLOOD: 6, BONE: 7, NERVE: 8, CYST: 9, TISSUE: 10, WIRE: 11, MASS: 12, SEPT: 13,
+    AIR: 0, GEL: 1, SKIN: 2, FAT: 3, MUSCLE: 4, FASCIA: 5, BLOOD: 6, BONE: 7, NERVE: 8, CYST: 9, TISSUE: 10, WIRE: 11, MASS: 12, SEPT: 13, LIVER: 14, KIDNEY: 15, MEDULLA: 16, SPLEEN: 17, TUMOUR: 18, MESENT: 19,
   };
   const MATS = [
     { name: 'air', z: 0.0004, echo: -90, att: 60 },
@@ -22,6 +22,12 @@
     { name: 'wire', z: 1.63, echo: 14, att: 0.5 },
     { name: 'mass', z: 1.66, echo: -34, att: 0.7 },
     { name: 'septum', z: 1.72, echo: -17, att: 0.6 },
+    { name: 'liver', z: 1.65, echo: -25, att: 0.5 },
+    { name: 'kidney', z: 1.63, echo: -31, att: 0.5 },
+    { name: 'kidney, inner part', z: 1.62, echo: -39, att: 0.4 },
+    { name: 'spleen', z: 1.655, echo: -23, att: 0.5 },
+    { name: 'tumour', z: 1.67, echo: -35, att: 0.6 },
+    { name: 'belly fat', z: 1.5, echo: -18, att: 0.5 },
   ];
 
   /* ---------- B-mode simulator ----------
@@ -32,10 +38,11 @@
     constructor(nl = 128, ns = 220) { this.nl = nl; this.ns = ns; const n = nl * ns; this.re = new Float32Array(n); this.im = new Float32Array(n); this.t1 = new Float32Array(n); this.t2 = new Float32Array(n); this.db = new Float32Array(n); this.buf = D.buffer(nl, ns); this.cnt = 0; }
     /* p: {x,y} centre of the probe face · ang: direction the beam travels · width, depth in mm · f in MHz */
     run(p) {
-      const { nl, ns, re, im } = this, { mat, width, depth, f } = p, ax = Math.cos(p.ang), ay = Math.sin(p.ang), lx = ay, ly = -ax, ds = depth / ns, dl = width / (nl - 1), dcm = ds / 10;
+      const { nl, ns, re, im } = this, { mat, width, depth, f, fan } = p, ux = Math.cos(p.ang), uy = Math.sin(p.ang), lx = uy, ly = -ux, Rc = p.Rc || 0, ds = depth / ns, dl = width / (nl - 1), dcm = ds / 10;
       const lam = 1.54 / f, sl = p.scat || 8;
       for (let l = 0; l < nl; l++) {
-        const o = (l / (nl - 1) - 0.5) * width; let x = p.x + lx * o, y = p.y + ly * o, att = 0, m0 = p.first == null ? T.GEL : p.first;
+        const q0 = l / (nl - 1) - 0.5, o = q0 * width, cf = fan ? Math.cos(q0 * fan) : 1, sf = fan ? Math.sin(q0 * fan) : 0, ax = ux * cf + lx * sf, ay = uy * cf + ly * sf; // fan: lines spread out from a point Rc behind the probe face
+        let x = fan ? p.x + (ax - ux) * Rc : p.x + lx * o, y = fan ? p.y + (ay - uy) * Rc : p.y + ly * o, att = 0, m0 = p.first == null ? T.GEL : p.first;
         for (let s = 0; s < ns; s++) {
           x += ax * ds; y += ay * ds; const m = mat(x, y), M = MATS[m], k = s * nl + l;
           att += 2 * f * M.att * dcm; let a = Math.exp((M.echo - att) * 0.115129);
@@ -50,8 +57,8 @@
         }
       }
       /* lateral blur widens away from the focus; axial blur is half a pulse */
-      const F = p.fnum || 2.2, sa = Math.max(0.45, (1.6 * lam) / 2 / 2.355 / ds), foc = p.focus || depth * 0.5;
-      this.lat(re, this.t1, (z) => (lam * F * (1 + 0.9 * Math.abs(z - foc) / foc)) / 2.355 / dl, ds); this.lat(im, this.t2, (z) => (lam * F * (1 + 0.9 * Math.abs(z - foc) / foc)) / 2.355 / dl, ds);
+      const F = p.fnum || 2.2, sa = Math.max(0.45, (1.6 * lam) / 2 / 2.355 / ds), foc = p.focus || depth * 0.5, spread = (z) => (lam * F * (1 + 0.9 * Math.abs(z - foc) / foc)) / 2.355 / (fan ? (fan / (nl - 1)) * (Rc + z) : dl);
+      this.lat(re, this.t1, spread, ds); this.lat(im, this.t2, spread, ds);
       this.axl(this.t1, re, sa); this.axl(this.t2, im, sa);
       const nf = Math.exp((p.floor == null ? -86 : p.floor) * 0.115129), tg = p.tgc == null ? 1 : p.tgc, gain = p.gain || 0, dr = p.dr || 58, px = this.buf.img.data; let no = p.frozen ? 0 : (Math.random() * N * N) | 0;
       for (let s = 0; s < ns; s++) {
@@ -103,20 +110,19 @@
     heartbeat: (t) => { const p = (t * 1.1) % 1; return Math.exp(-(((p - 0.15) / 0.09) ** 2)) + 0.35 * Math.exp(-(((p - 0.45) / 0.1) ** 2)); },
   };
 
-  /* ---------- a chunky 3-link robot holding a probe ----------
-     base, target tip and approach angle in pixels; returns joint positions or null if out of reach */
-  function robotIK(bx, by, x, y, ang, L1, L2, L3, elbow = 1) {
-    const wx = x - Math.cos(ang) * L3, wy = y - Math.sin(ang) * L3, dx = wx - bx, dy = wy - by, d = Math.hypot(dx, dy), ok = d < L1 + L2 && d > Math.abs(L1 - L2), dd = clamp(d, Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.01);
-    const a = Math.atan2(dy, dx), b = Math.acos(clamp((L1 * L1 + dd * dd - L2 * L2) / (2 * L1 * dd), -1, 1)) * elbow; return { ok, ex: bx + L1 * Math.cos(a + b), ey: by + L1 * Math.sin(a + b), wx, wy };
+  /* turn a fan of beams into a picture: w×h pixels, mm per pixel, probe face centred at the top */
+  function sector(B, p, w, h, mm, out) {
+    const b = out || D.buffer(w, h), px = b.img.data, src = B.buf.img.data, { nl, ns } = B, Rc = p.Rc || 0, ds = p.depth / ns;
+    for (let y = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, j += 4) {
+      const u = (x + 0.5 - w / 2) * mm, v = (y + 0.5) * mm; let l, s; if (p.fan) { const sag = Rc * (1 - Math.cos(p.fan / 2)), V = v + Rc - sag, r = Math.hypot(u, V); l = (Math.atan2(u, V) / p.fan + 0.5) * (nl - 1); s = (r - Rc) / ds; } else { l = (u / p.width + 0.5) * (nl - 1); s = v / ds; }
+      if (l < 0 || s < 0 || l >= nl - 1 || s >= ns - 1) { px[j + 3] = 0; continue; } const a = l | 0, c = s | 0, f = l - a, q = s - c, k = (c * nl + a) * 4, g = (src[k] * (1 - f) + src[k + 4] * f) * (1 - q) + (src[k + nl * 4] * (1 - f) + src[k + nl * 4 + 4] * f) * q; px[j] = px[j + 1] = px[j + 2] = g; px[j + 3] = 255;
+    } b.flush(); return b;
   }
-  function robot(g, bx, by, x, y, ang, o = {}) {
-    const s = o.s || 1, L3 = 62 * s, q = robotIK(bx, by, x, y, ang, o.L1 || 170 * s, o.L2 || 165 * s, L3, o.elbow || 1), body = o.body || '#dfe8ee', joint = o.joint || '#e76624', edge = o.edge || '#8fa3b1';
-    const seg = (x1, y1, x2, y2, w) => { g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.strokeStyle = edge; g.lineWidth = w + 3; g.stroke(); g.strokeStyle = body; g.lineWidth = w; g.stroke(); };
-    g.fillStyle = edge; g.beginPath(); g.roundRect(bx - 30 * s, by - (o.baseUp ? 34 : 0) * s, 60 * s, 34 * s, 6); g.fill();
-    seg(bx, by, q.ex, q.ey, 30 * s); seg(q.ex, q.ey, q.wx, q.wy, 24 * s); D.dot(g, bx, by, 10 * s, joint); D.dot(g, q.ex, q.ey, 8.5 * s, joint);
-    g.save(); g.translate(x, y); g.rotate(ang - Math.PI / 2); // probe: beam travels along +y here
-    const w = (o.face || 40) / 2; g.fillStyle = '#33485a'; g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.lineTo(w, -12 * s); g.lineTo(9 * s, -26 * s); g.lineTo(9 * s, -L3 + 4 * s); g.lineTo(-9 * s, -L3 + 4 * s); g.lineTo(-9 * s, -26 * s); g.lineTo(-w, -12 * s); g.closePath(); g.fill(); g.fillStyle = '#9fd0ff'; g.fillRect(-w, -3 * s, 2 * w, 3 * s); g.restore();
-    D.dot(g, q.wx, q.wy, 13 * s, body); D.ring(g, q.wx, q.wy, 13 * s, edge, 1.5); D.dot(g, q.wx, q.wy, 6 * s, joint); return q;
+  /* the abdomen of bodies.js as an ultrasound target, from a lookup table */
+  let tab = null; const AW = 480, AH = 360, AM = 0.75;
+  function abdomenMat() {
+    if (!tab) { const N = SI.body.N, L = SI.body.labels(SI.body.ab, AW, AH, AM), M = new Uint8Array(20).fill(T.TISSUE); Object.entries({ AIR: 'GEL', SKIN: 'SKIN', FAT: 'MESENT', MUSCLE: 'MUSCLE', LIVER: 'LIVER', LESION: 'TUMOUR', SPLEEN: 'SPLEEN', CORTEX: 'KIDNEY', MEDULLA: 'MEDULLA', BONE: 'BONE', MARROW: 'BONE', FLUID: 'CYST', BLOOD: 'BLOOD', CHYME: 'CYST', GAS: 'AIR', PANC: 'TISSUE', WALL: 'FASCIA', WM: 'TISSUE' }).forEach(([a, b]) => (M[N[a]] = T[b])); tab = L.map((q) => M[q]); }
+    return (x, y) => { const i = Math.round(x / AM + AW / 2 - 0.5), j = Math.round(y / AM + AH / 2 - 0.5); return i < 0 || j < 0 || i >= AW || j >= AH ? T.GEL : tab[j * AW + i]; };
   }
-  EMM.us = { T, MATS, BMode, noise, N }; EMM.arm = Arm; EMM.robot = robot; EMM.robotIK = robotIK;
+  SI.us = { T, MATS, BMode, noise, N, sector, abdomenMat }; SI.arm = Arm;
 })();

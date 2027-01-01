@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medical image registration explained, from rigid to VoxelMorph | Seeing Inside</title>
+<meta name="description" content="Medical image registration explained interactively: rigid, affine and deformable transforms, similarity measures, mutual information, interpolation, optimisation, ICP, Demons, and learned registration such as VoxelMorph, trained live in your browser.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/site.css">
+<script defer src="assets/js/core.js"></script>
+<script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/bodies.js"></script>
+<script defer src="assets/js/nn.js"></script>
+<script defer src="assets/js/weights.js"></script>
+<script defer src="assets/js/toys.js"></script>
+<script defer src="assets/js/diagram.js"></script>
+<script defer src="assets/js/registration.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html">CT</a><a href="mri.html">MRI</a><a href="ultrasound.html">Ultrasound</a><a href="segmentation.html">Segmentation</a><a href="registration.html" aria-current="page">Registration</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<div class="wrap chapter">
+<aside class="toc" aria-label="On this page"></aside>
+<main id="main">
+<header class="lede">
+<h1>Registration</h1>
+<p>Last month's CT and today's MRI show the same patient, yet no pixel matches. Registration finds the movement that brings them together, so that information from one scan can be used in the other. This chapter covers the classical search, and networks that learn to do it in one pass.</p>
+<dl class="facts">
+<div><dt>Input</dt><dd>A fixed and a moving image, or points</dd></div>
+<div><dt>Output</dt><dd>A transform, which says where each point goes</dd></div>
+<div><dt>Used for</dt><dd>Follow-up, fusing CT and MRI, motion correction, surgical navigation</dd></div>
+<div><dt>Standard tools</dt><dd>elastix, ANTs, and learned methods</dd></div>
+<div><dt>Main difficulty</dt><dd>The true answer is almost never known</dd></div>
+</dl>
+</header>
+
+<section id="problem">
+<h2 data-short="The problem">Two scans, one patient</h2>
+
+<p>The patient was scanned last week. Today they lie slightly differently. To carry last week's findings over, you have to find the movement that lays one scan on top of the other. One scan stays in place and is called the <a class="t" href="glossary.html#fixed-moving">fixed image</a>. The other one is the moving image.</p>
+
+<p>Every method has three parts: something you may <strong>change</strong> (shift, rotate, bend), a <strong>score</strong> for how well the images match, and a <strong>search</strong> for the best score. In this demo you do the search first. Then let the computer try.</p>
+
+<figure class="demo" data-demo="match">
+  <figcaption><h3>Align the heads</h3><p>Drag the orange scan and use the rotation slider. Then switch the second scan to MRI and see which score still works.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="hand">Align by hand to less than 4 mm.</li>
+    <li data-goal="multi">Get the computer to align CT with MRI.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the registration equation and similarity measures</summary>
+<div>
+<p>With fixed image \(F\), moving image \(M\) and transform \(T\):</p>
+
+$$\hat T=\arg\min_T\; \mathcal{D}\big(F,\;M\circ T\big)+\lambda\,\mathcal{R}(T)$$
+
+<p>\(\mathcal{D}\) measures the mismatch and \(\mathcal{R}\) penalises implausible motion. Three common <a class="t" href="glossary.html#similarity">similarity measures</a>:</p>
+
+$$SSD=\frac1N\sum_{\mathbf x}\big(F-M\circ T\big)^2,\qquad NCC=\frac{\mathrm{cov}(F,M\circ T)}{\sigma_F\,\sigma_{M\circ T}}$$
+
+$$MI=\sum_{f,m}p(f,m)\log\frac{p(f,m)}{p(f)\,p(m)}$$
+
+<ul><li><strong><a class="t" href="glossary.html#ssd">SSD</a></strong> assumes that both images have the same brightness. Good for CT with CT.</li><li><strong><a class="t" href="glossary.html#ncc">NCC</a></strong> allows a linear change of brightness. Computed in small windows (LNCC), it also copes with shading.</li><li><strong><a class="t" href="glossary.html#mi">Mutual information</a></strong> only assumes that each tissue has a consistent brightness in each scan. It is the standard choice between CT and MRI.</li></ul>
+
+<p>CT to ultrasound is harder still, because ultrasound shows interfaces and depends on the angle of view. People use gradient or patch descriptors such as MIND, or segment the same structure in both and match the shapes.</p>
+</div>
+</details>
+</section>
+
+<section id="transforms">
+<h2 data-short="Types of transform">How much may it bend?</h2>
+
+<p>Allow too little freedom and the scans can never match. Allow too much and the computer will happily bend a tumour out of existence to improve its score. The type of transform is a medical decision as much as a mathematical one: bones are <a class="t" href="glossary.html#rigid">rigid</a>, organs are not.</p>
+
+<figure class="demo side" data-demo="warp">
+  <figcaption><h3>Bend the grid</h3><p>Start rigid, then unlock more freedom. In deformable mode, drag the orange points.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="fold">Fold space so that an area turns inside out.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: B-splines, Jacobians, diffeomorphisms</summary>
+<div>
+<h4>Matrices</h4>
+
+<p>Rigid, similarity and <a class="t" href="glossary.html#affine">affine</a> transforms fit into one 4×4 matrix in homogeneous coordinates:</p>
+
+$$\begin{pmatrix}\mathbf{x}'\\1\end{pmatrix}=\begin{pmatrix}\mathbf{A}&\mathbf{t}\\\mathbf{0}&1\end{pmatrix}\begin{pmatrix}\mathbf{x}\\1\end{pmatrix}$$
+
+<p>For a rigid transform \(\mathbf{A}\) is a pure rotation, which leaves 6 free numbers in 3D. An affine one has 12.</p>
+
+<h4>Free-form deformation</h4>
+
+<p>Place control points on a coarse grid and blend their displacements \(\mathbf{c}\) with cubic <a class="t" href="glossary.html#bspline">B-splines</a>:</p>
+
+$$T(\mathbf{x})=\mathbf{x}+\sum_{l,m,n}B_l(u)\,B_m(v)\,B_n(w)\;\mathbf{c}_{i+l,\,j+m,\,k+n}$$
+
+<p>Each control point influences only its neighbourhood, so the computation stays local. The demo above runs this formula in 2D.</p>
+
+<h4>Is the result physically possible?</h4>
+
+<p>The determinant of the <a class="t" href="glossary.html#jacobian">Jacobian</a> \(J=\det(\partial T/\partial\mathbf{x})\) is the local change in volume. \(J=1\) keeps volume, \(J=0.5\) halves it, and \(J\le0\) means that space has folded. A common penalty is bending energy, the sum of squared second derivatives of \(T\).</p>
+
+<h4>Never folding, by design</h4>
+
+<p>Describe the deformation as flow along a smooth velocity field: \(\partial\varphi_t/\partial t=v(\varphi_t)\). Follow the flow for one unit of time and you get a <a class="t" href="glossary.html#diffeomorphism">diffeomorphism</a>, which is smooth, invertible and cannot fold. It is computed by "scaling and squaring": take a tiny step \(v/2^n\) and compose it with itself \(n\) times.</p>
+</div>
+</details>
+</section>
+
+<section id="resampling">
+<h2 data-short="Interpolation">Values between the pixels</h2>
+
+<p>After a rotation, the new pixels fall between the old ones, so their values have to be <a class="t" href="glossary.html#interpolation">interpolated</a>. This happens in every registration, and it is never free of charge.</p>
+
+<figure class="demo" data-demo="resamp">
+  <figcaption><h3>Turn the head full circle</h3><p>Rotate the image 24 times by 15°. It should come back unchanged.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="blur">Complete a full turn with linear interpolation.</li>
+    <li data-goal="label">Let interpolation invent labels that were never drawn.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Two rules follow. Resample once: combine all transforms first and apply the result in a single step. And always use nearest neighbour for <a class="t" href="glossary.html#label-map">label maps</a>.</p>
+
+<details class="deep">
+<summary>Technical detail: which way does the arrow point?</summary>
+<div>
+<p>Software usually computes the transform from fixed to moving coordinates. For each output pixel it asks where that pixel comes from, and looks up the value there. This backward mapping leaves no holes. It also means that the arrow points the opposite way from what most people expect: to move <em>points</em> from the moving to the fixed image, you need the inverse.</p>
+
+<p>Transforms act on positions in millimetres, not on pixel numbers. Origin, spacing and axis directions of both images are part of the calculation, and mixing up axis conventions (LPS in DICOM, RAS in many research tools) is a classic source of mirrored results.</p>
+</div>
+</details>
+</section>
+
+<section id="search">
+<h2 data-short="Optimisation">Searching without getting lost</h2>
+
+<p>The computer cannot see the whole landscape of scores. It feels the slope under its feet and walks downhill. In a landscape full of dips it stops in the first one.</p>
+
+<p>The cure is simple. Blur both images. Small features vanish, false dips fill in, and one wide valley is left. Find its bottom, sharpen a little, and repeat. This is a <a class="t" href="glossary.html#pyramid">multi-resolution</a> search.</p>
+
+<figure class="demo" data-demo="pyramid">
+  <figcaption><h3>Roll into the right valley</h3><p>The spine's vertebrae all look alike. Press Roll from the start position, then try Coarse to fine.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="trap">Get stuck in a wrong valley.</li>
+    <li data-goal="home">Reach zero from more than 25 mm away.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: optimisers and starting points</summary>
+<div>
+<p>The range of starting errors from which a method still finds the right answer is its <a class="t" href="glossary.html#capture-range">capture range</a>. Image pyramids extend it, typically with three or four levels that halve the resolution each time.</p>
+
+<p>Gradient descent moves the parameters \(\theta\) by \(\theta_{k+1}=\theta_k-\eta\,\nabla_\theta\mathcal{D}\). One degree of rotation moves a voxel at the edge of the head by more than a millimetre, and a voxel at the centre not at all. Rotations and shifts therefore need different step sizes, or the search zigzags. Good software estimates these scales for you.</p>
+
+<p>Estimating the slope from a random subset of voxels in each step is far cheaper and nearly as good. When there is no useful starting guess, align the centres of mass first, or try many starts in parallel.</p>
+</div>
+</details>
+</section>
+
+<section id="deformable">
+<h2 data-short="Deformable registration">Deformable registration: every pixel moves</h2>
+
+<p>When you breathe in, the belly rises and the liver slides down. Undoing that takes a separate movement for every pixel, a <a class="t" href="glossary.html#displacement">displacement field</a>. Brightness alone cannot determine it: inside a uniform organ any movement looks the same. <a class="t" href="glossary.html#regularisation">Regularisation</a> settles the matter by asking neighbours to move together.</p>
+
+<figure class="demo" data-demo="demons">
+  <figcaption><h3>Undo a breath</h3><p>Press Start and watch the grid. Then change the smoothness and start over.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="align">Bring the liver to a Dice score of at least 0.97 without folding.</li>
+    <li data-goal="fold">Ask for so little smoothness that the grid folds.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the Demons algorithm and its relatives</summary>
+<div>
+<p>This demo runs Thirion's Demons algorithm (1998). Each round has two steps. First, every pixel moves along the image slope to reduce the brightness difference:</p>
+
+$$\mathbf{u}\leftarrow\mathbf{u}+\frac{(F-M\circ T)\,\nabla F}{|\nabla F|^2+\alpha^2(F-M\circ T)^2}$$
+
+<p>Then the whole field is smoothed with a Gaussian filter, which plays the part of \(\lambda\mathcal{R}\).</p>
+
+<div class="tbl "><table><thead><tr><th>Method</th><th>Movement is described by</th><th>Known for</th></tr></thead><tbody><tr><td>Demons, 1998</td><td>One arrow per voxel</td><td>Speed, simplicity</td></tr><tr><td>Free-form deformation, 1999</td><td>B-spline control points</td><td>Breast MRI, the basis of elastix and NiftyReg</td></tr><tr><td>LDDMM, 2005</td><td>A velocity that changes over time</td><td>Mathematical rigour, shape statistics</td></tr><tr><td>SyN in ANTs, 2008</td><td>Two velocities that meet in the middle</td><td>Long the reference for brain MRI</td></tr><tr><td>DRAMMS, deeds and others</td><td>Features or discrete steps</td><td>Large movements, lungs</td></tr></tbody></table></div>
+
+<p>Lungs and liver slide along the chest wall. A globally smooth field cannot represent this, so special regularisers allow a jump along the boundary.</p>
+</div>
+</details>
+</section>
+
+<section id="points">
+<h2 data-short="Matching points">When you only have points</h2>
+
+<p>In an operating room there may be no second scan, just a tracked pointer that touches the bone. Then you match points to a surface.</p>
+
+<p>If you knew which point belongs to which, the best rotation and shift would follow from a formula. You do not, so guess: pair each point with its nearest neighbour, align, and repeat. This is <a class="t" href="glossary.html#icp">ICP</a>, the iterative closest point algorithm.</p>
+
+<figure class="demo" data-demo="icp">
+  <figcaption><h3>Fit measured points to a bone</h3><p>Orange points were touched on the patient. Blue comes from CT. Step through it.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="lock">Let ICP converge to the right answer.</li>
+    <li data-goal="stuck">Find a start from which it converges to a wrong one.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the closed-form fit, and why small residuals can lie</summary>
+<div>
+<p>For paired points \(\mathbf{p}_i\leftrightarrow\mathbf{q}_i\), subtract the centroids, build \(\mathbf{H}=\sum_i(\mathbf{p}_i-\bar{\mathbf{p}})(\mathbf{q}_i-\bar{\mathbf{q}})^{T}\) and take its singular value decomposition \(\mathbf{H}=\mathbf{U}\boldsymbol\Sigma\mathbf{V}^T\):</p>
+
+$$\mathbf{R}=\mathbf{V}\,\mathrm{diag}\big(1,1,\det(\mathbf{V}\mathbf{U}^T)\big)\,\mathbf{U}^T,\qquad \mathbf{t}=\bar{\mathbf{q}}-\mathbf{R}\bar{\mathbf{p}}$$
+
+<p>The determinant term prevents mirror images from sneaking in.</p>
+
+<h4>Three errors with similar names</h4>
+
+<ul><li><strong>FLE</strong>, fiducial localisation error: how precisely you can touch a point.</li><li><strong>FRE</strong>, fiducial registration error: how far the matched points still are from each other.</li><li><strong><a class="t" href="glossary.html#tre">TRE</a></strong>, target registration error: how far off you are at the place that matters.</li></ul>
+
+<p>Only the last one counts for the patient, and only the second one is easy to measure. For \(N\) markers, the expected error at a target grows with its distance \(d_k\) from the principal axes of the marker set, relative to the spread \(f_k\) of the markers around them:</p>
+
+$$\langle TRE^2\rangle\approx\frac{\langle FLE^2\rangle}{N}\left(1+\frac13\sum_{k=1}^{3}\frac{d_k^2}{f_k^2}\right)$$
+
+<p>In practice: spread the markers widely and surround the target with them.</p>
+</div>
+</details>
+</section>
+
+<section id="learned">
+<h2 data-short="Learned registration">Learned registration: one pass instead of a search</h2>
+
+<p>Classical methods start from zero for every new pair and search for seconds to hours. A network can learn from many pairs what typical movements look like, and then answer at once.</p>
+
+<p>The idea behind <a class="t" href="glossary.html#voxelmorph">VoxelMorph</a> (2018) is short: a <a href="segmentation.html#unet">U-Net</a> looks at both images and outputs the displacement field. A <a class="t" href="glossary.html#stn">spatial transformer</a> applies it to the moving image. The loss is the registration equation itself, so no expert has to label anything.</p>
+
+<figure class="demo" data-demo="vmarch">
+  <figcaption><h3>Follow the data through the network</h3><p>Click the blocks, and switch between the ways of training.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="modes">Compare all four modes.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Now train one. The pairs below come from different synthetic "patients" with the same parts in different places. The network starts with random weights and never sees the yellow outline.</p>
+
+<figure class="demo" data-demo="vmtrain">
+  <figcaption><h3>Train a registration network</h3><p>Training takes about half a minute on a laptop. You can also load weights that were trained before.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="learn">Train it yourself to a Dice score of 0.85 on unseen pairs.</li>
+    <li data-goal="rough">Set λ to zero, start over, and train until the movement folds.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the loss, the spatial transformer and how it learns</summary>
+<div>
+$$L(\theta)=\underbrace{\frac1N\sum_{\mathbf x}\big(F(\mathbf x)-M(\mathbf x+\mathbf u_\theta(\mathbf x))\big)^2}_{\text{similarity}}+\lambda\underbrace{\frac1N\sum_{\mathbf x}\|\nabla\mathbf u_\theta(\mathbf x)\|^2}_{\text{smoothness}}$$
+
+<p>Linear interpolation is differentiable. The gradient with respect to the displacement is the image slope at the place where the value was fetched, multiplied by the remaining error:</p>
+
+$$\frac{\partial L}{\partial\mathbf u(\mathbf x)}=\frac2N\,\big(M(\mathbf x+\mathbf u)-F(\mathbf x)\big)\,\nabla M(\mathbf x+\mathbf u)+\dots$$
+
+<p>Compare it with the Demons update: the same driving force, but now it changes the weights of the network instead of one single field. Where the image is flat, the slope is zero and nothing is learned. This is why networks also struggle with large movements, and why many work from coarse to fine.</p>
+
+<h4>Instance optimisation</h4>
+
+<p>Use the output of the network as the starting point and run a few dozen optimisation steps on the new pair. This combines the speed of learning with the accuracy of classical methods, and most winning entries in registration challenges do it.</p>
+</div>
+</details>
+
+<h3>Typical architectures</h3>
+
+<div class="tbl "><table><thead><tr><th>Method</th><th>Year</th><th>Idea</th></tr></thead><tbody><tr><td>Spatial transformer</td><td>2015</td><td>Makes warping differentiable, which all others build on</td></tr><tr><td>VoxelMorph</td><td>2018</td><td>U-Net predicts the field, unsupervised training, optional label maps</td></tr><tr><td>Diffeomorphic VoxelMorph</td><td>2018</td><td>Predicts a velocity, so the movement cannot fold</td></tr><tr><td>Cascades, LapIRN</td><td>2019, 2020</td><td>Several networks or levels, from coarse to fine, for large movements</td></tr><tr><td>SynthMorph</td><td>2021</td><td>Trains on random synthetic images and works across contrasts</td></tr><tr><td>TransMorph</td><td>2022</td><td>Transformer encoder for long-range matches</td></tr><tr><td>Feature matching with foundation models, uniGradICON</td><td>2024</td><td>One network for many body regions and scanners</td></tr></tbody></table></div>
+</section>
+
+<section id="evaluation">
+<h2 data-short="Is it correct?">Is it correct?</h2>
+
+<p>A network that segments can be compared with an expert outline. For registration, the true movement of every voxel is unknown, and a good-looking overlay proves little. Combine several indirect checks.</p>
+
+<div class="tbl "><table><thead><tr><th>Check</th><th>What it tells you</th><th>What it misses</th></tr></thead><tbody><tr><td>Landmark distance (TRE)</td><td>Error in millimetres at points that experts marked in both scans</td><td>Everything between the points</td></tr><tr><td>Dice of warped labels</td><td>Do the organs end up in the same place?</td><td>Movement inside an organ</td></tr><tr><td>Share of folded voxels</td><td>Is the movement physically possible?</td><td>Smooth movements that are wrong</td></tr><tr><td>Inverse consistency</td><td>Does A to B to A come back to the start?</td><td>Errors that cancel out</td></tr><tr><td>Checkerboard and difference image</td><td>Quick look at edges</td><td>Uniform areas</td></tr><tr><td>Image similarity</td><td>Was the search successful?</td><td>Nearly everything else, since it was the goal</td></tr></tbody></table></div>
+</section>
+
+<section id="practice">
+<h2 data-short="Which method when?">Which method when?</h2>
+
+<div class="tbl "><table><thead><tr><th>Task</th><th>Good first try</th><th>Watch out for</th></tr></thead><tbody><tr><td>Same patient's head, CT to MRI</td><td>Rigid, mutual information, pyramid</td><td>Bad starting position</td></tr><tr><td>Brain of one person to an atlas</td><td>Affine, then SyN or a learned method</td><td>Tumours and surgery have no counterpart</td></tr><tr><td>Lungs, breathing in and out</td><td>Affine, then deformable</td><td>Sliding at the chest wall</td></tr><tr><td>Liver before and after treatment</td><td>Deformable with label maps</td><td>Shrinking tumour, changed volume</td></tr><tr><td>MRI to ultrasound of the prostate</td><td>Surfaces or label-driven networks</td><td>Deformation by the probe</td></tr><tr><td>CT to patient during surgery</td><td>Markers or surface points with ICP</td><td>Low FRE with high TRE</td></tr><tr><td>Frames of a heart scan</td><td>Each frame to a reference, smooth in time</td><td>Motion through the slice</td></tr></tbody></table></div>
+</section>
+
+<section id="parameters">
+<h2 data-short="Key parameters">Key parameters at a glance</h2>
+
+<div class="tbl params"><table><thead><tr><th>Parameter</th><th>What it controls</th><th>Typical values</th><th>Effect and advice</th></tr></thead><tbody><tr><td>Transform type</td><td>Allowed movement</td><td>Rigid, affine, deformable</td><td>Use the least freedom that fits the anatomy</td></tr><tr><td>Similarity measure</td><td>Meaning of "match"</td><td>SSD, LNCC, mutual information</td><td>Same scanner, same type, different type</td></tr><tr><td>Pyramid levels</td><td>Capture range</td><td>3 to 4</td><td>More levels for larger starting errors</td></tr><tr><td>Smoothing per level</td><td>Detail visible to the search</td><td>4, 2, 1, 0 voxels</td><td>Too little gives false matches</td></tr><tr><td>Control point spacing</td><td>Flexibility of B-splines</td><td>5 to 20 mm</td><td>Small spacing follows detail and noise</td></tr><tr><td>Regularisation weight, λ</td><td>Smoothness of the field</td><td>Depends on the measure</td><td>Raise it when folding appears</td></tr><tr><td>Step size</td><td>Movement per iteration</td><td>0.1 to 1 voxel</td><td>Too large jumps past the optimum</td></tr><tr><td>Iterations</td><td>Length of the search</td><td>50 to 1000 per level</td><td>Stop when the score levels off</td></tr><tr><td>Histogram bins</td><td>Resolution of mutual information</td><td>32 to 64</td><td>Too many make it noisy</td></tr><tr><td>Sampled voxels</td><td>Cost per iteration</td><td>2,000 to 10 % of the image</td><td>Random samples, renewed every step</td></tr><tr><td>Window of LNCC</td><td>Size of the local comparison</td><td>5 to 9 voxels</td><td>Smaller is sharper and noisier</td></tr><tr><td>Interpolation</td><td>Values between voxels</td><td>Linear during the search, cubic at the end</td><td>Nearest neighbour for labels</td></tr></tbody></table></div>
+</section>
+
+<section id="vocabulary">
+<h2>Vocabulary</h2>
+
+<dl class="terms" data-terms="registration.html"></dl>
+</section>
+
+<section id="check">
+<h2>Check yourself</h2>
+
+<div class="quiz"><script type="application/json">[
+{"q":"You register CT to MRI and the images drift apart. What is the first suspect?","a":["The similarity measure","The screen resolution","The Dice score"],"c":0,"why":"SSD expects equal brightness. Bone is bright in CT and dark in MRI, so SSD rewards the wrong alignment. Use mutual information."},
+{"q":"The Jacobian determinant is −0.2 somewhere in your deformation. That means","a":["tissue shrank by 20 %","space folded over itself there","the images are 20 % different"],"c":1,"why":"A negative value means that orientation flipped, which tissue cannot do. Raise the regularisation or use a diffeomorphic method."},
+{"q":"How can VoxelMorph train without any expert labels?","a":["It copies an atlas","Its loss only compares the warped image with the fixed one and checks smoothness","It needs no training"],"c":1,"why":"Whether two images match can be calculated. The registration equation itself serves as the loss."},
+{"q":"You warp a label map with linear interpolation. Between label 1 and label 3 you find","a":["a clean edge","label 2, which was never there","nothing"],"c":1,"why":"Averages of class numbers have no meaning. Use nearest neighbour for labels."},
+{"q":"After ICP the average gap is 0.4 mm. Is the navigation accurate?","a":["Yes, 0.4 mm is tiny","Not necessarily. Check the error at the target","No, ICP never works"],"c":1,"why":"A nearly symmetric surface can fit well in the wrong pose. Verify at an independent landmark near the target."}
+]</script></div>
+
+<div class="next"><div><h2>That was the last chapter</h2><p>Look up any term in the glossary, or return to the overview and finish the open exercises.</p></div><a class="btn" href="index.html">Back to the overview</a></div>
+</section>
+
+</main>
+</div>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
+</body>
+</html>

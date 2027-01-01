@@ -3,28 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Echo: how ultrasound imaging works</title>
-<meta name="description" content="An interactive introduction to ultrasound imaging, from sound waves and echoes to beamforming, Doppler and freehand 3D.">
+<title>Ultrasound imaging explained | Seeing Inside</title>
+<meta name="description" content="How ultrasound works: sound waves and echoes, resolution and attenuation, beamforming, probe types, B-mode, artefacts, Doppler and 3D ultrasound, with a live simulator.">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<script>try{var t=JSON.parse(localStorage.getItem('emm-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
 <script defer src="assets/vendor/katex/katex.min.js"></script>
 <script defer src="assets/vendor/katex/auto-render.min.js"></script>
 <link rel="stylesheet" href="assets/css/site.css">
 <script defer src="assets/js/core.js"></script>
 <script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/bodies.js"></script>
 <script defer src="assets/js/phantoms.js"></script>
 <script defer src="assets/js/ultrasound.js"></script>
 </head>
-<body data-ch="echo">
+<body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="top-in"><a class="brand" href="index.html"><b>Echo</b>, <b>Map</b>, <b>Move</b></a><nav aria-label="Chapters"><a href="ultrasound.html" aria-current="page">1. Echo</a><a href="imaging.html">2. Map</a><a href="robotics.html">3. Move</a><a href="capstone.html">4. Together</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html">CT</a><a href="mri.html">MRI</a><a href="ultrasound.html" aria-current="page">Ultrasound</a><a href="segmentation.html">Segmentation</a><a href="registration.html">Registration</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
 <div class="wrap chapter">
 <aside class="toc" aria-label="On this page"></aside>
 <main id="main">
 <header class="lede">
-<h1><em>Echo</em>: seeing with sound</h1>
+<h1>Ultrasound</h1>
 <p>Clap in a canyon and the delay of the echo tells you how far the wall is. An ultrasound scanner does the same thing inside your body, thousands of times a second, and draws what it hears.</p>
+<dl class="facts">
+<div><dt>What it measures</dt><dd>Echoes where tissue changes its acoustic impedance</dd></div>
+<div><dt>Scale</dt><dd>Relative echo strength, in decibels</dd></div>
+<div><dt>Typical detail</dt><dd>0.1 to 3 mm, finer at high frequency</dd></div>
+<div><dt>Scan time</dt><dd>Live, 20 to 100 images per second</dd></div>
+<div><dt>Price</dt><dd>No radiation, but blocked by bone and gas</dd></div>
+</dl>
 </header>
 
 <section id="sound">
@@ -35,8 +43,8 @@
 <p>Why so high? Because a wave cannot show you anything much smaller than its own <a class="t" href="glossary.html#wavelength">wavelength</a>. Raise the frequency below and watch the wavelength shrink.</p>
 
 <figure class="demo" data-demo="wave">
-  <figcaption><h3>Shake the tissue</h3><p>The bar on the left is the probe face. It pushes, the tissue passes the push along. The view is 3 mm wide and slowed down enormously.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <figcaption><h3>Watch a pressure wave travel</h3><p>The bar on the left is the probe face. It pushes, the tissue passes the push along. The view is 3 mm wide and slowed down enormously.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="fine">Get the wavelength in soft tissue below 0.2 mm.</li>
   </ul>
   <noscript><p class="err">This demo needs JavaScript.</p></noscript>
@@ -45,7 +53,7 @@
 <div class="key"><p>Wavelength = speed ÷ frequency. In soft tissue, 1 MHz gives about 1.5 mm and 10 MHz gives about 0.15 mm.</p></div>
 
 <details class="deep">
-<summary>Under the hood: the wave equation and what sets the speed</summary>
+<summary>Technical detail: the wave equation and what sets the speed</summary>
 <div>
 <p>For small pressure changes \(p\), tissue behaves like a spring-and-mass chain, and that gives the wave equation:</p>
 
@@ -68,8 +76,8 @@ $$\frac{\partial^2 p}{\partial x^2}=\frac{1}{c^2}\frac{\partial^2 p}{\partial t^
 <p>How much bounces depends on the mismatch in <a class="t" href="glossary.html#impedance">acoustic impedance</a>, which you can think of as how hard a tissue is to push. A small mismatch gives a faint echo and lets most of the sound carry on. That is ideal. A huge mismatch, such as tissue against air, is a mirror.</p>
 
 <figure class="demo" data-demo="echo">
-  <figcaption><h3>Build a sandwich and ping it</h3><p>Choose three layers. White is the pulse going out, orange is what comes back. The trace shows what the scanner records.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <figcaption><h3>Send a pulse through three layers</h3><p>Choose three layers. White is the pulse going out, orange is what comes back. The trace shows what the scanner records.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="ghost">Make a wall that produces no echo at all.</li>
     <li data-goal="wall">Build something nothing can get through.</li>
   </ul>
@@ -79,7 +87,7 @@ $$\frac{\partial^2 p}{\partial x^2}=\frac{1}{c^2}\frac{\partial^2 p}{\partial t^
 <p>Notice that the depths in the trace are not always exactly right. The scanner turns time into millimetres using 1540 m/s, whatever the layers really are.</p>
 
 <details class="deep">
-<summary>Under the hood: reflection, transmission, refraction</summary>
+<summary>Technical detail: reflection, transmission, refraction</summary>
 <div>
 <p>Impedance is density times speed, \(Z=\rho c\), measured in rayl. For a wave hitting a flat wall head-on, the reflected share of the pressure is</p>
 
@@ -103,7 +111,7 @@ $$R=\frac{Z_2-Z_1}{Z_2+Z_1},\qquad \text{reflected energy}=R^2,\qquad \text{tran
 
 <figure class="demo side" data-demo="tradeoff">
   <figcaption><h3>Tune the scanner</h3><p>One setting cannot do everything. See how far you get.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="twins">Split the twin wires, 1.6 cm deep, into two separate dots.</li>
     <li data-goal="deep">Show the deepest cyst clearly.</li>
   </ul>
@@ -113,7 +121,7 @@ $$R=\frac{Z_2-Z_1}{Z_2+Z_1},\qquad \text{reflected energy}=R^2,\qquad \text{tran
 <div class="tbl"><table><thead><tr><th>Frequency</th><th>Typical use</th></tr></thead><tbody><tr><td>2 to 5 MHz</td><td>Abdomen, heart, pregnancy</td></tr><tr><td>5 to 15 MHz</td><td>Muscles, tendons, blood vessels, thyroid</td></tr><tr><td>15 MHz and up</td><td>Skin, eyes, small joints</td></tr></tbody></table></div>
 
 <details class="deep">
-<summary>Under the hood: attenuation and the three resolutions</summary>
+<summary>Technical detail: attenuation and the three resolutions</summary>
 <div>
 <p><a class="t" href="glossary.html#attenuation">Attenuation</a> in soft tissue grows roughly in proportion to frequency, at about \(\alpha\approx0.5\) dB per cm per MHz each way. For an echo from depth \(z\):</p>
 
@@ -136,8 +144,8 @@ $$\text{loss (dB)}=2\,\alpha\,f\,z$$
 <p>Picture friends walking to a café from different streets. If the ones who live farthest leave first, everybody arrives at the same moment.</p>
 
 <figure class="demo side" data-demo="beam">
-  <figcaption><h3>Conduct the orchestra</h3><p>Drag the dot. The orange bars show how long each element waits before it fires.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <figcaption><h3>Steer and focus a beam</h3><p>Drag the dot. The orange bars show how long each element waits before it fires.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="tight">Make a tight focus with at least 32 elements and no grating lobes.</li>
     <li data-goal="grating">Create a grating lobe, a ghost beam pointing the wrong way.</li>
   </ul>
@@ -147,7 +155,7 @@ $$\text{loss (dB)}=2\,\alpha\,f\,z$$
 <p>Listening works the same way in reverse. When echoes return, the scanner delays and adds the signals from all elements so that only sound from one chosen point lines up. Because this happens in software, it can refocus for every single pixel.</p>
 
 <details class="deep">
-<summary>Under the hood: delay-and-sum, grating lobes, ultrafast imaging</summary>
+<summary>Technical detail: delay-and-sum, grating lobes, ultrafast imaging</summary>
 <div>
 <p>To focus at point \(\mathbf{r}\), element \(i\) at position \(\mathbf{x}_i\) waits</p>
 
@@ -174,6 +182,23 @@ $$\sin\theta_g=\sin\theta_s\pm\frac{m\lambda}{d},\qquad\text{safe if } d<\frac{\
 </details>
 </section>
 
+<section id="probes">
+<h2 data-short="Probe shapes">The right probe for the job</h2>
+
+<p>Three shapes cover most examinations. They differ in how the beams leave the probe, and with that in how wide they see and how well they fit onto the body.</p>
+
+<figure class="demo" data-demo="probes">
+  <figcaption><h3>Scan the abdomen</h3><p>Choose a probe and drag it along the skin. The coloured slice is the anatomy, and the right side is what the probe makes of it.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="kidney">Bring the right kidney (green, left side of the picture) into view.</li>
+    <li data-goal="small">See the gallbladder, a dark oval under the liver, with the phased array.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Gas in the stomach and the ribs cast shadows here, just as they do in real patients. Sonographers ask for a deep breath, which pushes the liver down and turns it into an acoustic window.</p>
+</section>
+
 <section id="pipeline">
 <h2 data-short="From wiggles to grays">From wiggles to shades of gray</h2>
 
@@ -181,14 +206,14 @@ $$\sin\theta_g=\sin\theta_s\pm\frac{m\lambda}{d},\qquad\text{safe if } d<\frac{\
 
 <figure class="demo" data-demo="pipeline">
   <figcaption><h3>Follow one echo line</h3><p>Click through the steps in order. The strip at the bottom shows the current signal as brightness.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="all">Visit all five steps.</li>
   </ul>
   <noscript><p class="err">This demo needs JavaScript.</p></noscript>
 </figure>
 
 <details class="deep">
-<summary>Under the hood: demodulation, compression, speckle statistics</summary>
+<summary>Technical detail: demodulation, compression, speckle statistics</summary>
 <div>
 <h4>Envelope detection</h4>
 
@@ -216,13 +241,13 @@ $$g=255\cdot\mathrm{clip}\!\left(\frac{20\log_{10}(A/A_{\max})+DR}{DR},\,0,\,1\r
 </section>
 
 <section id="scan">
-<h2 data-short="Scan an arm">Your turn: scan an arm</h2>
+<h2 data-short="Scan an arm">Your turn: find an artery</h2>
 
-<p>This is a virtual upper arm, sliced across. On the left is the truth. On the right is what the probe sees, computed live from the ideas above: scattering, attenuation, reflection, beam width. Learning to read ultrasound means learning to go from the right picture back to the left one.</p>
+<p>This is a virtual upper arm, sliced across, scanned with a linear probe. On the left is the truth. On the right is what the probe sees, computed live from the ideas above: scattering, attenuation, reflection, beam width. Learning to read ultrasound means learning to go from the right picture back to the left one.</p>
 
 <figure class="demo" data-demo="scanner">
   <figcaption><h3>Find the artery</h3><p>Drag the probe around the skin. The orange dot on the probe matches the orange dot on the image, so you always know which side is which.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="artery">Centre the artery under the probe.</li>
     <li data-goal="vein">Press until the vein collapses while the artery stays open.</li>
   </ul>
@@ -245,7 +270,7 @@ $$g=255\cdot\mathrm{clip}\!\left(\frac{20\log_{10}(A/A_{\max})+DR}{DR},\,0,\,1\r
 
 <figure class="demo" data-demo="doppler">
   <figcaption><h3>Measure a heartbeat</h3><p>Change the angle and speed. The lower panel is the display you see in a clinic. Yes, you can listen to it.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="vanish">Make fast-moving blood look perfectly still.</li>
     <li data-goal="alias">Make the peak wrap round and flow backwards.</li>
   </ul>
@@ -253,7 +278,7 @@ $$g=255\cdot\mathrm{clip}\!\left(\frac{20\log_{10}(A/A_{\max})+DR}{DR},\,0,\,1\r
 </figure>
 
 <details class="deep">
-<summary>Under the hood: the Doppler equation and its limits</summary>
+<summary>Technical detail: the Doppler equation and its limits</summary>
 <div>
 $$f_D=\frac{2f_0\,v\cos\theta}{c}$$
 
@@ -285,24 +310,24 @@ $$\bar f_D=\frac{PRF}{2\pi}\arg\sum_n s_{n+1}s_n^{*}$$
 
 <p>A normal probe sees a thin slice. Sweep it along the arm and you collect a stack of slices, like a loaf of bread. To rebuild the loaf you must know exactly where every slice was cut.</p>
 
-<p>The usual trick is to fix a tracked marker to the probe, or to have a robot hold it, so its position is always known. Then there is one more unknown: where the picture sits relative to the marker. Finding that is called <a class="t" href="glossary.html#calibration">probe calibration</a>.</p>
+<p>The usual trick is to fix a tracked marker to the probe, so its position is always known. Then there is one more unknown: where the picture sits relative to the marker. Finding that is called <a class="t" href="glossary.html#calibration">probe calibration</a>.</p>
 
 <figure class="demo side" data-demo="sweep">
   <figcaption><h3>Rebuild a vessel from a shaky sweep</h3><p>Drag the picture to turn it. Your job is to make the orange vessel land on the green one.</p></figcaption>
-  <ul class="goals" aria-label="Challenges">
+  <ul class="goals" aria-label="Exercises">
     <li data-goal="sub">Complete the sweep with less than 0.5 mm average error.</li>
   </ul>
   <noscript><p class="err">This demo needs JavaScript.</p></noscript>
 </figure>
 
 <details class="deep">
-<summary>Under the hood: the transform chain and calibration</summary>
+<summary>Technical detail: the transform chain and calibration</summary>
 <div>
 <p>A pixel \((u,v)\) with pixel spacing \(s_x,s_y\) lands in the room at</p>
 
 $$\mathbf{p}_{W}=\;{}^{W}\mathbf{T}_{S}(t)\;\;{}^{S}\mathbf{T}_{I}\;\begin{bmatrix}s_xu\\ s_yv\\ 0\\ 1\end{bmatrix}$$
 
-<p>\({}^{W}\mathbf{T}_{S}(t)\) comes from the tracker (or from the robot's joint angles) and changes with every frame. \({}^{S}\mathbf{T}_{I}\) is the calibration: fixed, unknown, six numbers. These 4×4 matrices are explained in <a href="robotics.html#frames">chapter 3</a>.</p>
+<p>\({}^{W}\mathbf{T}_{S}(t)\) comes from the tracker and changes with every frame. \({}^{S}\mathbf{T}_{I}\) is the calibration: fixed, unknown, six numbers. Both are 4×4 matrices that hold a rotation and a shift.</p>
 
 <p>To find \({}^{S}\mathbf{T}_{I}\), scan something whose shape you know. Wires stretched in N shapes are popular because the spacing of the three dots in the image tells you where along the wires the slice was cut. Then solve a least-squares problem over many poses. Good calibrations reach about 1 mm.</p>
 
@@ -319,6 +344,18 @@ $$\mathbf{p}_{W}=\;{}^{W}\mathbf{T}_{S}(t)\;\;{}^{S}\mathbf{T}_{I}\;\begin{bmatr
 <p>Ultrasound uses no ionising radiation, and it has a long safety record. It still delivers energy, so two numbers appear on every screen. The <strong>mechanical index</strong> relates to bubbles forming in tissue, \(MI=p_{neg}/\sqrt{f}\) with pressure in MPa and frequency in MHz. The <strong>thermal index</strong> relates to heating. The working rule is ALARA: as low as reasonably achievable, for as short as needed.</p>
 </section>
 
+<section id="parameters">
+<h2 data-short="Key parameters">Key parameters at a glance</h2>
+
+<div class="tbl params"><table><thead><tr><th>Parameter</th><th>What it controls</th><th>Typical values</th><th>Raising it</th></tr></thead><tbody><tr><td>Frequency</td><td>Detail and penetration</td><td>2 to 18 MHz</td><td>Finer detail, less depth</td></tr><tr><td>Depth</td><td>How far the scanner listens</td><td>2 to 25 cm</td><td>Lower frame rate, smaller structures on screen</td></tr><tr><td>Focus</td><td>Depth of the sharpest beam</td><td>At the organ of interest</td><td>Moves the sharp zone deeper</td></tr><tr><td>Gain</td><td>Overall amplification</td><td>Set by eye</td><td>Brighter image, and brighter noise</td></tr><tr><td>Time-gain compensation</td><td>Amplification by depth</td><td>One slider per depth zone</td><td>Brighter at that depth only</td></tr><tr><td>Dynamic range</td><td>Range of echo strengths shown</td><td>50 to 70 dB</td><td>Softer contrast, more gray levels</td></tr><tr><td>Lines per image</td><td>Sampling across the beam</td><td>100 to 250</td><td>Better lateral sampling, lower frame rate</td></tr><tr><td>Compounding angles</td><td>Number of views averaged</td><td>3 to 9</td><td>Less speckle, lower frame rate</td></tr><tr><td>Pulse repetition frequency</td><td>Pulses per second in Doppler</td><td>1 to 15 kHz</td><td>Higher speeds without aliasing, less depth</td></tr><tr><td>Doppler angle</td><td>Angle between beam and flow</td><td>60° or less</td><td>Less shift, larger errors</td></tr><tr><td>Output power</td><td>Mechanical and thermal index</td><td>MI below 1.9</td><td>Stronger echoes, more energy in the body</td></tr></tbody></table></div>
+</section>
+
+<section id="vocabulary">
+<h2>Vocabulary</h2>
+
+<dl class="terms" data-terms="ultrasound.html"></dl>
+</section>
+
 <section id="check">
 <h2>Check yourself</h2>
 
@@ -330,11 +367,11 @@ $$\mathbf{p}_{W}=\;{}^{W}\mathbf{T}_{S}(t)\;\;{}^{S}\mathbf{T}_{I}\;\begin{bmatr
 {"q":"A tracked 3D sweep looks sharp, but everything is consistently shifted sideways. The likely cause is","a":["speckle","an error in the probe calibration","too much gain"],"c":1,"why":"Calibration links the image to the tracker. If it is off, every slice is misplaced by the same fixed offset relative to the probe."}
 ]</script></div>
 
-<div class="next"><div><h2>You can see. Now what is it?</h2><p>A computer has to find the artery in that gray picture, and match it to a scan taken last week.</p></div><a class="btn" href="imaging.html">Chapter 2: Map</a></div>
+<div class="next"><div><h2>Next: segmentation</h2><p>The pictures are made. Now a computer has to find the organs in them.</p></div><a class="btn" href="segmentation.html">Open segmentation</a></div>
 </section>
 
 </main>
 </div>
-<footer><div class="wrap"><p>For learning only. The simulations are simplified on purpose and are not medical advice, a diagnostic tool, or a safety reference for real robots.</p></div></footer>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
 </body>
 </html>

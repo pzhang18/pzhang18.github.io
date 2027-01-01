@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medical image segmentation, CNNs and U-Net explained | Seeing Inside</title>
+<meta name="description" content="Medical image segmentation from thresholds to transformers: convolution, receptive field, CNN and U-Net architecture, loss functions, training, overfitting, augmentation, Dice and Hausdorff metrics, with networks that run and train in your browser.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/site.css">
+<script defer src="assets/js/core.js"></script>
+<script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/bodies.js"></script>
+<script defer src="assets/js/nn.js"></script>
+<script defer src="assets/js/weights.js"></script>
+<script defer src="assets/js/toys.js"></script>
+<script defer src="assets/js/diagram.js"></script>
+<script defer src="assets/js/segmentation.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html">CT</a><a href="mri.html">MRI</a><a href="ultrasound.html">Ultrasound</a><a href="segmentation.html" aria-current="page">Segmentation</a><a href="registration.html">Registration</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<div class="wrap chapter">
+<aside class="toc" aria-label="On this page"></aside>
+<main id="main">
+<header class="lede">
+<h1>Segmentation</h1>
+<p>To a computer, a scan is a block of numbers. Segmentation decides which of them belong to the liver, a tumour or a bone. This chapter goes from simple rules to neural networks, and the networks on this page are real: you can open them up and train one yourself.</p>
+<dl class="facts">
+<div><dt>Input</dt><dd>An image or volume</dd></div>
+<div><dt>Output</dt><dd>A label for every pixel or voxel</dd></div>
+<div><dt>Used for</dt><dd>Measuring tumours, planning surgery and radiotherapy</dd></div>
+<div><dt>Standard tool</dt><dd>U-Net, usually through nnU-Net</dd></div>
+<div><dt>Main difficulty</dt><dd>Few labelled scans, and hospitals that differ</dd></div>
+</dl>
+</header>
+
+<section id="labels">
+<h2 data-short="What is a label map?">From pixels to anatomy</h2>
+
+<p>You can ask a computer about an image in increasing detail. Is there a tumour? Where is it? Which pixels belong to it? Segmentation answers the last question with a <a class="t" href="glossary.html#label-map">label map</a>, an image of the same size that holds a class number instead of a brightness.</p>
+
+<figure class="demo" data-demo="labels">
+  <figcaption><h3>Ask four different questions</h3><p>Switch between the tasks, and move the pointer over the structures to measure them.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="tumour">Find the tumour and read its area.</li>
+    <li data-goal="inst">Give the two kidneys different labels.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Once you have labels, you can measure. Volume is the number of voxels times the voxel volume. Shape, surface, distances and growth over time follow from there.</p>
+</section>
+
+<section id="classical">
+<h2 data-short="Classical methods">Without learning: brightness and neighbours</h2>
+
+<p>The simplest rule uses brightness alone. Keep everything between two limits. On CT this works very well for bone, lungs and air, because Hounsfield units mean the same everywhere.</p>
+
+<figure class="demo" data-demo="threshold">
+  <figcaption><h3>Select the organ by brightness</h3><p>Drag the limits, or let Otsu's method choose one by splitting the histogram into two groups.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="best">Get a Dice score above 0.72.</li>
+    <li data-goal="otsu">Try the automatic threshold.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p><a class="t" href="glossary.html#threshold">Thresholding</a> ignores where a pixel lies. The next step is to use the neighbourhood: a region that grows from a seed, or a contour that wants to stay smooth.</p>
+
+<figure class="demo" data-demo="seglab">
+  <figcaption><h3>Outline the organ with three tools</h3><p>The target touches a neighbour of almost the same brightness through a thin bridge.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="leak">Let region growing leak into the neighbour.</li>
+    <li data-goal="dice">Reach a Dice score above 0.93 with any tool.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: Otsu, morphology, level sets, graph cuts</summary>
+<div>
+<strong>Otsu's threshold</strong> maximises the variance between the two groups it creates: \(\sigma_b^2(t)=w_0(t)\,w_1(t)\,\big(\mu_0(t)-\mu_1(t)\big)^2\).
+
+<strong>Morphology</strong> shaves (erosion) or pads (dilation) the edge of a mask. Erosion followed by dilation, called opening, removes thin bridges and specks. Closing fills small holes.
+
+<strong>Level sets</strong> describe the contour as the zero line of a function \(\phi\), so it can split and merge freely. The Chan–Vese model minimises
+
+$$E=\mu\,\text{length}(C)+\int_{in}(I-c_1)^2+\int_{out}(I-c_2)^2$$
+
+<p>where \(c_1\) and \(c_2\) are the mean brightness inside and outside. The tool above is a simplified version of it.</p>
+
+<strong>Graph cuts</strong> treat pixels as nodes of a network and find the cheapest cut between "object" and "background". <strong>Atlas segmentation</strong> registers a labelled scan to the new one and copies the labels, which leads directly to the <a href="registration.html">next chapter</a>.
+</div>
+</details>
+</section>
+
+<section id="convolution">
+<h2 data-short="Neurons and convolution">From a neuron to a convolution</h2>
+
+<p>Hand-written rules reach their limit quickly. A neural network learns its rules from examples. Its smallest part, the <a class="t" href="glossary.html#neuron">neuron</a>, does something modest: multiply each input by a weight, add everything up, and pass the sum through a simple bend called the <a class="t" href="glossary.html#activation">activation function</a>.</p>
+
+<p>If every neuron looked at the whole image, a small 256×256 picture would need 65,000 weights per neuron. A <a class="t" href="glossary.html#convolution">convolution</a> is far more economical. It uses nine weights, looks at a 3×3 window, and slides over the whole image. The result is a <a class="t" href="glossary.html#feature-map">feature map</a> that shows where its pattern occurs.</p>
+
+<figure class="demo" data-demo="conv">
+  <figcaption><h3>Slide a filter over an image</h3><p>Point at the image to see the calculation for a single pixel. Edit the nine weights to invent your own filter.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="slide">Watch the window produce the whole feature map.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>In a <a class="t" href="glossary.html#cnn">convolutional neural network</a> (CNN), nobody chooses these weights. Training finds them. A layer holds dozens of filters side by side, and each one produces its own map, called a <a class="t" href="glossary.html#channel">channel</a>. The next layer then looks for patterns in those patterns: edges become corners, corners become outlines, outlines become organs.</p>
+
+<details class="deep">
+<summary>Technical detail: the building blocks of a CNN</summary>
+<div>
+<p>A convolution layer with \(C_{in}\) input and \(C_{out}\) output channels computes</p>
+
+$$y_{c}(i,j)=\sigma\Big(b_c+\sum_{k=1}^{C_{in}}\sum_{u,v}w_{c,k}(u,v)\,x_k(i+u,j+v)\Big)$$
+
+<p>and has \((K^2C_{in}+1)\,C_{out}\) weights in 2D. Its output size is</p>
+
+$$N_{out}=\Big\lfloor\frac{N_{in}+2P-D(K-1)-1}{S}\Big\rfloor+1$$
+
+<p>for kernel size \(K\), padding \(P\), stride \(S\) and dilation \(D\).</p>
+
+<div class="tbl "><table><thead><tr><th>Part</th><th>What it does</th><th>Common choice</th></tr></thead><tbody><tr><td>Activation</td><td>Bends the response. Without it, many layers would collapse into one</td><td>ReLU, max(0, x), or leaky ReLU</td></tr><tr><td>Normalisation</td><td>Keeps the numbers in a healthy range during training</td><td>Instance or group norm for small batches</td></tr><tr><td>Pooling or stride 2</td><td>Halves the map, widens the view</td><td>2×2 maximum</td></tr><tr><td>Transposed convolution</td><td>Enlarges a map with learned weights</td><td>2×2, stride 2</td></tr><tr><td>1×1 convolution</td><td>Mixes channels without looking at neighbours</td><td>Last layer, one channel per class</td></tr><tr><td>Residual connection</td><td>Adds the input of a block to its output</td><td>Deeper networks</td></tr><tr><td>Dropout</td><td>Switches off random channels during training</td><td>0 to 30 %</td></tr><tr><td>Softmax</td><td>Turns scores into probabilities that add up to 1</td><td>After the last layer</td></tr></tbody></table></div>
+</div>
+</details>
+</section>
+
+<section id="receptive">
+<h2 data-short="Receptive field">How much can one pixel see?</h2>
+
+<p>Liver and spleen look nearly the same up close. To tell them apart, a network has to see where in the body it is. The area of the input that can influence one output is its <a class="t" href="glossary.html#receptive-field">receptive field</a>.</p>
+
+<p>Stacking convolutions widens it slowly. <a class="t" href="glossary.html#pooling">Pooling</a> doubles the pace at every step, but it also makes the map coarser.</p>
+
+<figure class="demo" data-demo="recfield">
+  <figcaption><h3>See enough, without losing detail</h3><p>The orange frame is the receptive field around the tumour, and the thin grid is the output map.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="see">See at least 210 mm with no more than 8 convolution layers.</li>
+    <li data-goal="coarse">Pool so often that the tumour is smaller than one output cell.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Here is the dilemma: to know <em>what</em> something is, you need a wide view. To know <em>where</em> it ends, you need fine detail. The U-Net solves it by keeping both.</p>
+
+<details class="deep">
+<summary>Technical detail: receptive field formula</summary>
+<div>
+<p>Layer by layer, with kernel \(k_l\), dilation \(d_l\) and stride \(s_l\):</p>
+
+$$r_l=r_{l-1}+d_l\,(k_l-1)\,j_{l-1},\qquad j_l=j_{l-1}\,s_l$$
+
+<p>starting with \(r_0=j_0=1\). The jump \(j\) is the distance between neighbouring cells, measured in input pixels. In practice the centre of the receptive field contributes much more than its edge, so the effective field is smaller than the formula says.</p>
+</div>
+</details>
+</section>
+
+<section id="unet">
+<h2 data-short="The U-Net">The U-Net: context and detail</h2>
+
+<p>The <a class="t" href="glossary.html#unet">U-Net</a> has two halves. The <a class="t" href="glossary.html#encoder">encoder</a> shrinks the image step by step and gathers context. The <a class="t" href="glossary.html#decoder">decoder</a> enlarges the result back to full size. At every level a <a class="t" href="glossary.html#skip">skip connection</a> hands the sharp map from the encoder straight to the decoder.</p>
+
+<figure class="demo" data-demo="unet">
+  <figcaption><h3>Design a U-Net</h3><p>Click any block to see what happens there. Channels double at every level down, because the maps get smaller and can carry more meaning.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="bottom">Inspect the bottleneck.</li>
+    <li data-goal="fit">Design a 3D network that sees at least 90 voxels of context and trains within 4 GB.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Below is a trained U-Net with 29,680 weights that labels seven structures in our abdomen. It learned from a few hundred synthetic patients. Look at what its layers respond to, then cut its shortcuts.</p>
+
+<figure class="demo" data-demo="inside">
+  <figcaption><h3>Look inside a trained network</h3><p>Every tile is the output of one learned filter for the current slice. Bright means a strong response.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="deep">Visit the bottleneck.</li>
+    <li data-goal="cut">Disconnect the skip connection at full resolution.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: design choices that matter</summary>
+<div>
+<ul><li><strong>2D or 3D.</strong> 3D kernels use information from neighbouring slices, and they cost much more memory. For thick slices, 2D or mixed kernels such as 3×3×1 work better. Feeding a few neighbouring slices as channels is called 2.5D.</li><li><strong>Depth.</strong> Add levels until the bottleneck is about 4 to 8 cells wide.</li><li><strong>Width.</strong> 32 channels at the top is typical in 3D, 64 in 2D, with an upper limit of 320 to 512.</li><li><strong>Skip connections</strong> can be stacked (U-Net), added (some residual variants) or weighted by attention.</li><li><strong>Deep supervision</strong> also compares the coarse decoder outputs with the truth, which helps the gradient reach the deep layers.</li></ul>
+</div>
+</details>
+</section>
+
+<section id="learning">
+<h2 data-short="How a network learns">How a network learns</h2>
+
+<p>A new network has random weights and produces nonsense. Training repeats four steps, many thousand times.</p>
+
+<ol><li><strong>Forward pass:</strong> compute a prediction for a few images, a <a class="t" href="glossary.html#batch">batch</a>.</li><li><strong>Loss:</strong> compare it with the expert labels and express the error as one number, the <a class="t" href="glossary.html#loss">loss</a>.</li><li><strong>Backward pass:</strong> <a class="t" href="glossary.html#backprop">backpropagation</a> works out, for every weight, whether the loss would go up or down if the weight grew a little. This is the <a class="t" href="glossary.html#gradient-descent">gradient</a>.</li><li><strong>Update:</strong> move every weight a small step downhill.</li></ol>
+
+<p>The picture to have in mind is a hiker in fog who feels the slope underfoot. Here are two weights instead of millions, and the height is the loss.</p>
+
+<figure class="demo" data-demo="gd">
+  <figcaption><h3>Walk down the loss landscape</h3><p>Choose an optimiser and a step size. The small valley on the left is a trap.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="min">Reach the deepest valley from the far left.</li>
+    <li data-goal="blow">Make the steps so large that training explodes.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: optimisers, schedules and backpropagation</summary>
+<div>
+<p>Plain gradient descent uses \(\mathbf{w}\leftarrow\mathbf{w}-\eta\,\mathbf{g}\), with the <a class="t" href="glossary.html#learning-rate">learning rate</a> \(\eta\). Momentum adds memory, \(\mathbf{v}\leftarrow\beta\mathbf{v}+\mathbf{g}\), and moves along \(\mathbf{v}\). Adam also scales every weight by its typical gradient size:</p>
+
+$$\mathbf{m}\leftarrow\beta_1\mathbf{m}+(1-\beta_1)\mathbf{g},\quad \mathbf{s}\leftarrow\beta_2\mathbf{s}+(1-\beta_2)\mathbf{g}^2,\quad \mathbf{w}\leftarrow\mathbf{w}-\eta\,\frac{\hat{\mathbf{m}}}{\sqrt{\hat{\mathbf{s}}}+\epsilon}$$
+
+<p>Backpropagation is the chain rule, applied from the last layer to the first. For a layer \(\mathbf{y}=f(\mathbf{x},\mathbf{w})\), the incoming gradient \(\partial L/\partial\mathbf{y}\) is turned into \(\partial L/\partial\mathbf{w}\) for the update and \(\partial L/\partial\mathbf{x}\) for the layer before. Intermediate maps must be kept in memory for this, so training needs far more memory than prediction.</p>
+
+<p>The learning rate usually shrinks during training, for example along a cosine or as \(\eta_0(1-t/T)^{0.9}\). nnU-Net uses momentum 0.99 with \(\eta_0=0.01\). For transformers, AdamW with \(10^{-4}\) and a short warm-up is common.</p>
+</div>
+</details>
+
+<h3>Choosing the loss</h3>
+
+<p>The loss defines what "good" means. <a class="t" href="glossary.html#cross-entropy">Cross-entropy</a> judges each pixel separately. If a tumour covers 1 % of the image, a network that always answers "healthy" is right 99 % of the time, and cross-entropy is almost content. <a class="t" href="glossary.html#dice">Dice</a> loss measures the overlap of whole regions, so small structures count as much as large ones. Most medical networks use the sum of both.</p>
+
+<details class="deep">
+<summary>Technical detail: loss functions for segmentation</summary>
+<div>
+<p>With predicted probability \(p_i\) and truth \(y_i\):</p>
+
+$$L_{CE}=-\frac1N\sum_i\big[y_i\log p_i+(1-y_i)\log(1-p_i)\big],\qquad L_{Dice}=1-\frac{2\sum_ip_iy_i+\epsilon}{\sum_ip_i+\sum_iy_i+\epsilon}$$
+
+<div class="tbl "><table><thead><tr><th>Loss</th><th>Idea</th><th>Use it when</th></tr></thead><tbody><tr><td>Cross-entropy</td><td>Judge each pixel</td><td>Classes are balanced</td></tr><tr><td>Dice</td><td>Judge the overlap</td><td>Structures are small</td></tr><tr><td>Dice + cross-entropy</td><td>Both</td><td>Default choice</td></tr><tr><td>Focal</td><td>Ignore easy pixels, \((1-p)^\gamma\)</td><td>Background is overwhelming</td></tr><tr><td>Tversky</td><td>Weigh misses and false alarms differently</td><td>Missing a lesion is worse than a false alarm</td></tr><tr><td>Boundary, Hausdorff</td><td>Penalise distance between outlines</td><td>Outline accuracy matters</td></tr><tr><td>clDice</td><td>Overlap of centre lines</td><td>Vessels must stay connected</td></tr></tbody></table></div>
+</div>
+</details>
+</section>
+
+<section id="training">
+<h2 data-short="Train one yourself">Train a network yourself</h2>
+
+<p>This U-Net starts with random weights and trains in your browser. It gets four images per step. The orange curve is measured on <a class="t" href="glossary.html#validation">validation</a> images that are never used for training, and it is the one to trust.</p>
+
+<figure class="demo" data-demo="trainnet">
+  <figcaption><h3>Teach a U-Net</h3><p>Three things are worth trying: normal training, training with only four images, and the same four images with augmentation.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="learn">Reach a validation Dice of 0.9.</li>
+    <li data-goal="over">Provoke overfitting: training loss falls while validation loss rises.</li>
+    <li data-goal="aug">Rescue the four-image training with augmentation, to a Dice of 0.92.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p><a class="t" href="glossary.html#overfitting">Overfitting</a> is the central problem in medical imaging, because expert labels are expensive. The best remedy is more data. The second best is <a class="t" href="glossary.html#augmentation">augmentation</a>, which creates plausible variations of the scans you already have.</p>
+
+<figure class="demo" data-demo="augment">
+  <figcaption><h3>Invent new patients</h3><p>Whatever bends the image has to bend the label map in the same way.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="bend">Combine rotation and elastic bending.</li>
+    <li data-goal="mirror">Create a patient who almost never exists.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: a sound training setup</summary>
+<div>
+<ul><li><strong>Split by patient</strong>, never by slice. Neighbouring slices are nearly identical, and a split by slice leaks the answers. Typical: 70 % training, 15 % validation, 15 % test, or five-fold <a class="t" href="glossary.html#cross-validation">cross-validation</a> plus a separate test set.</li><li><strong>The test set is opened once</strong>, at the very end. Anything you tune on it becomes training data.</li><li><strong>An <a class="t" href="glossary.html#epoch">epoch</a></strong> is one pass through the training data. Medical networks often train for 100,000 to 250,000 steps.</li><li><strong>Batch size.</strong> In 3D, memory often allows only 2 patches. Choose instance or group normalisation instead of batch normalisation.</li><li><strong>Patch sampling.</strong> Make sure that a third or more of the patches contain the structure of interest.</li><li><strong>Early stopping</strong> keeps the weights from the step with the best validation score.</li><li><strong>Weight decay and dropout</strong> discourage weights from specialising on single images.</li><li><strong>Transfer learning</strong> starts from weights trained on a related task or, without labels, by <a class="t" href="glossary.html#self-supervised">self-supervised learning</a>.</li></ul>
+</div>
+</details>
+</section>
+
+<section id="architectures">
+<h2 data-short="Typical architectures">Typical architectures</h2>
+
+<p>Most segmentation networks are variations on one theme: gather context, keep the detail. They differ in how they widen the view and how they bring the detail back.</p>
+
+<figure class="demo" data-demo="arch">
+  <figcaption><h3>Compare the designs</h3><p>Choose an architecture, then click its blocks to see what they do.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="tour">Look at five of them.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p><a class="t" href="glossary.html#transformer">Transformers</a> changed how context is gathered. A convolution only looks at its window. In <a class="t" href="glossary.html#attention">attention</a>, each patch of the image asks all other patches how relevant they are, and then takes in a weighted mix of their content.</p>
+
+<figure class="demo" data-demo="attention">
+  <figcaption><h3>Follow the attention of a patch</h3><p>Select a patch. The brighter another patch, the more it contributes. Brightness and texture stand in for learned features here.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="pair">Select one kidney and find the other one in its attention.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: self-attention, and do transformers win?</summary>
+<div>
+<p>Every patch \(i\) gets a query \(\mathbf{q}_i\), a key \(\mathbf{k}_i\) and a value \(\mathbf{v}_i\), all learned projections of its content:</p>
+
+$$\text{Attention}(Q,K,V)=\text{softmax}\!\Big(\frac{QK^\top}{\sqrt{d}}\Big)V$$
+
+<p>The cost grows with the square of the number of patches, which is serious in 3D. Windowed versions such as Swin restrict attention to local boxes that shift from layer to layer.</p>
+
+<p>Transformers have fewer built-in assumptions about images, so they need more data or pre-training. In careful comparisons on medical data, a well-configured convolutional U-Net is still on par with them or better. The setup around the network often matters more than the network.</p>
+
+<h4>Ready to use</h4>
+
+<strong>nnU-Net</strong> configures itself for a new data set. <strong>TotalSegmentator</strong> (2023) labels more than 100 structures in CT and was later extended to MRI. <strong>MONAI</strong> is the usual library for building your own. <strong>MedSAM</strong> and its relatives help with interactive annotation.
+</div>
+</details>
+</section>
+
+<section id="evaluation">
+<h2 data-short="Is it any good?">Is the result any good?</h2>
+
+<p>Compare the prediction with an expert outline. The <a class="t" href="glossary.html#dice">Dice score</a> measures overlap from 0 to 1. The <a class="t" href="glossary.html#hausdorff">Hausdorff distance</a> measures the worst error in millimetres. Each of them can be fooled, so report both.</p>
+
+<figure class="demo" data-demo="metrics">
+  <figcaption><h3>Fool the metrics</h3><p>Drag the orange prediction over the expert outline, resize it, and add a stray speck.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="fool">Get Dice above 0.9 and a Hausdorff distance above 20 mm.</li>
+    <li data-goal="small">Show that a slip of less than 3.5 mm pushes Dice below 0.7 for a small lesion.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: metrics and their definitions</summary>
+<div>
+<p>With \(A\) the prediction and \(B\) the expert outline:</p>
+
+$$Dice=\frac{2|A\cap B|}{|A|+|B|},\qquad IoU=\frac{|A\cap B|}{|A\cup B|}=\frac{Dice}{2-Dice}$$
+
+$$HD(A,B)=\max\Big\{\max_{a\in\partial A}\min_{b\in\partial B}\|a-b\|,\ \max_{b\in\partial B}\min_{a\in\partial A}\|a-b\|\Big\}$$
+
+<p>HD95 uses the 95th percentile instead of the maximum. The average symmetric surface distance takes the mean. Normalised surface Dice counts the share of the outline that lies within a tolerance. For lesions, also report how many were found (sensitivity) and how many false alarms occurred per scan.</p>
+
+<p>Experts disagree too. If two radiologists reach a Dice of 0.85 with each other, a network at 0.85 is already at human level. Ten outlines of the same organ can be merged into one estimate with the STAPLE algorithm.</p>
+</div>
+</details>
+</section>
+
+<section id="shift">
+<h2 data-short="A different hospital">The real exam: a different hospital</h2>
+
+<p>A network that scores 0.95 at home can fail elsewhere. Another scanner, another reconstruction kernel or a patient lying at an angle is enough. This is called <a class="t" href="glossary.html#domain-shift">domain shift</a>.</p>
+
+<p>Both networks below have the same architecture and 29,680 weights. One has only seen clean images from a single scanner setting. The other was trained with augmentation.</p>
+
+<figure class="demo" data-demo="shift">
+  <figcaption><h3>Move to another scanner</h3><p>Change the image quality step by step, and watch which network gives up first.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="gap">Push the one-scanner network below 0.6 while the augmented one stays above 0.8.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Note what does not happen: no error message, no warning. The network produces a confident label map either way. That is why clinical use needs quality checks, monitoring and a person who looks at the result.</p>
+</section>
+
+<section id="workflow">
+<h2 data-short="The whole workflow">The whole workflow</h2>
+
+<ol><li><strong>Collect and label</strong> scans that represent the patients you will meet, with a written labelling guide.</li><li><strong>Prepare:</strong> resample to a common voxel size, clip and normalise brightness. CT uses fixed HU limits. MRI is scaled per image, because its units are arbitrary.</li><li><strong>Train</strong> on random patches with augmentation, and watch the validation score.</li><li><strong>Predict</strong> with a sliding window whose patches overlap, and average where they do.</li><li><strong>Clean up:</strong> keep the largest piece of an organ that exists once, fill holes, and resample to the original grid.</li><li><strong>Test</strong> on patients from other hospitals, and look at the worst cases, not only at the mean.</li></ol>
+</section>
+
+<section id="parameters">
+<h2 data-short="Key parameters">Key parameters at a glance</h2>
+
+<div class="tbl params"><table><thead><tr><th>Parameter</th><th>What it controls</th><th>Typical values</th><th>Effect and advice</th></tr></thead><tbody><tr><td>Voxel spacing</td><td>Common grid for all scans</td><td>Median of the data set</td><td>Finer spacing means less context per patch</td></tr><tr><td>Patch size</td><td>Region seen per training sample</td><td>128×128×128 or 512×512</td><td>As large as memory allows</td></tr><tr><td>Batch size</td><td>Samples per update</td><td>2 in 3D, 12 or more in 2D</td><td>Small batches give noisy gradients</td></tr><tr><td>Levels</td><td>Number of pooling steps</td><td>4 to 6</td><td>More context</td></tr><tr><td>Channels</td><td>Filters in the first layer</td><td>32 to 64</td><td>More capacity, more memory</td></tr><tr><td>Learning rate</td><td>Step size</td><td>0.01 with momentum, 0.0001 to 0.001 with Adam</td><td>The first thing to tune</td></tr><tr><td>Loss</td><td>Definition of "good"</td><td>Dice + cross-entropy</td><td>Adjust for very small targets</td></tr><tr><td>Augmentation strength</td><td>Variety of the training data</td><td>Rotation ±30°, zoom 0.7 to 1.4</td><td>Stay anatomically plausible</td></tr><tr><td>Weight decay</td><td>Pull of the weights towards zero</td><td>0.00003 to 0.01</td><td>Less overfitting</td></tr><tr><td>Steps or epochs</td><td>Length of training</td><td>1000 epochs of 250 steps in nnU-Net</td><td>Stop when validation no longer improves</td></tr><tr><td>Overlap in prediction</td><td>Smoothness between patches</td><td>50 %</td><td>Slower, fewer seams</td></tr><tr><td>Decision threshold</td><td>Probability that counts as "yes"</td><td>0.5</td><td>Lower finds more lesions and more false alarms</td></tr></tbody></table></div>
+</section>
+
+<section id="vocabulary">
+<h2>Vocabulary</h2>
+
+<dl class="terms" data-terms="segmentation.html"></dl>
+</section>
+
+<section id="check">
+<h2>Check yourself</h2>
+
+<div class="quiz"><script type="application/json">[
+{"q":"Why does a U-Net have skip connections?","a":["To make it smaller","To bring fine detail back to the decoder","To avoid needing labels"],"c":1,"why":"Pooling throws away exact positions. The shortcut hands the sharp maps from the encoder straight to the decoder."},
+{"q":"Training loss keeps falling while validation loss rises. What is happening?","a":["The network is overfitting","The learning rate is too low","The network is too small"],"c":0,"why":"It memorises the training images. More data, augmentation or stopping earlier will help."},
+{"q":"A tumour covers 0.5 % of the image. A network that predicts \"healthy\" everywhere has an accuracy of","a":["0.5 %","50 %","99.5 %"],"c":2,"why":"That is why pixel accuracy is useless here. Its Dice score for the tumour is 0."},
+{"q":"You split 50 CT scans slice by slice into training and test data. What is wrong?","a":["Nothing","Slices of one patient end up in both sets","The test set is too small"],"c":1,"why":"Neighbouring slices look almost the same, so the test only measures memory. Always split by patient."},
+{"q":"Which is the quickest way to enlarge the receptive field?","a":["Pooling","Another 3×3 convolution","More channels"],"c":0,"why":"Pooling doubles the distance that every later layer covers. More channels do not change the view at all."}
+]</script></div>
+
+<div class="next"><div><h2>Next: registration</h2><p>Two scans of the same patient never line up by themselves.</p></div><a class="btn" href="registration.html">Open registration</a></div>
+</section>
+
+</main>
+</div>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
+</body>
+</html>

@@ -3,49 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Echo, Map, Move: how a robot could scan your arm</title>
-<meta name="description" content="A playful, interactive course on ultrasound imaging, 3D medical image segmentation and registration, and robotic control, from first ideas to technical detail.">
+<title>Seeing Inside: CT, MRI, ultrasound, segmentation and registration, interactively</title>
+<meta name="description" content="An interactive course on medical imaging: how CT, MRI and ultrasound make images, and how segmentation, registration and neural networks such as the U-Net make sense of them.">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<script>try{var t=JSON.parse(localStorage.getItem('emm-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="assets/css/site.css">
 <script defer src="assets/js/core.js"></script>
 <script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/bodies.js"></script>
 <script defer src="assets/js/phantoms.js"></script>
-<script defer src="assets/js/capstone.js"></script>
+<script defer src="assets/js/home.js"></script>
 </head>
-<body data-ch="">
+<body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="top-in"><a class="brand" href="index.html"><b>Echo</b>, <b>Map</b>, <b>Move</b></a><nav aria-label="Chapters"><a href="ultrasound.html">1. Echo</a><a href="imaging.html">2. Map</a><a href="robotics.html">3. Move</a><a href="capstone.html">4. Together</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html">CT</a><a href="mri.html">MRI</a><a href="ultrasound.html">Ultrasound</a><a href="segmentation.html">Segmentation</a><a href="registration.html">Registration</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
 <main id="main">
-<div class="hero"><div class="hero-in">
+<section class="hero" aria-labelledby="t">
+<div class="hero-in">
 <div class="hero-copy">
-<h1>How could a robot scan your arm?</h1>
-<p>It has to hear echoes, make sense of a grainy picture, and press gently on someone who will not hold still. Learn all three by playing with simulations you can push, break and fix.</p>
-<div class="btns"><a class="btn" href="ultrasound.html">Start with sound</a><a class="btn alt" href="capstone.html">See the finished robot</a></div>
+<h1 id="t">How we see inside the body</h1>
+<p>An interactive course on medical imaging. The first three chapters show how CT, MRI and ultrasound turn physics into pictures. The last two show how computers find the organs in them and line them up, from simple rules to neural networks.</p>
+<div class="btns"><a class="btn" href="ct.html">Start with CT</a><a class="btn alt" href="segmentation.html">Go to neural networks</a></div>
 </div>
-<figure class="demo" data-demo="hero"><figcaption class="vh"><h3>Robot scanning an arm</h3><p>Move the pointer around the arm. What lies under the skin stays hidden until sound reaches it.</p></figcaption></figure>
-</div></div>
-<div class="wrap">
-<section id="chapters">
-<h2>Three abilities, then one robot</h2>
-<ol class="path">
-<li data-ch="echo"><h3><a href="ultrasound.html">Echo</a></h3><div><p>See inside the body with sound. Ping tissue, steer a beam with nothing but timing, find an artery, and listen to blood flow.</p><p class="topics">Waves, echoes, resolution, beamforming, B-mode, artefacts, Doppler, 3D ultrasound</p><div class="go"><a class="btn" href="ultrasound.html">Open chapter 1</a><span class="count" data-count="wave echo tradeoff beam pipeline scanner doppler sweep" data-total="13"></span></div></div></li>
-<li data-ch="map"><h3><a href="imaging.html">Map</a></h3><div><p>Turn a box of numbers into anatomy. Outline an organ, look inside a neural network, and line up two scans that look nothing alike.</p><p class="topics">Volumes, thresholds, region growing, level sets, U-Net, Dice, mutual information, deformable registration, ICP</p><div class="go"><a class="btn" href="imaging.html">Open chapter 2</a><span class="count" data-count="volume threshold seglab unet metrics match pyramid warp icp" data-total="15"></span></div></div></li>
-<li data-ch="move"><h3><a href="robotics.html">Move</a></h3><div><p>Make a machine that is precise and kind. Untangle joint angles, tune a controller, and follow a breathing patient with a steady touch.</p><p class="topics">Kinematics, planning, trajectories, PID, dynamics, force control, Kalman filter, visual servoing</p><div class="go"><a class="btn" href="robotics.html">Open chapter 3</a><span class="count" data-count="fk ik cspace traj pid dynamics force kalman" data-total="13"></span></div></div></li>
-<li><h3><a href="capstone.html">Together</a></h3><div><p>Switch on seeing, understanding and moving one at a time, until a robot follows an artery on its own.</p><div class="go"><a class="btn" href="capstone.html">Open the finale</a><span class="count" data-count="autoscan" data-total="3"></span></div></div></li>
-</ol>
+<figure class="demo" data-demo="hero" aria-label="One slice through a synthetic patient, shown in five ways"></figure>
+</div>
 </section>
-<section id="how">
-<h2>How to use this</h2>
+<div class="wrap">
+<section class="part" id="imaging">
+<h2>Making images</h2>
+<p>Three machines, three kinds of physics. Each one sees something the others miss.</p>
+<ul class="cards">
+<li><canvas data-thumb="ct" role="img" aria-label="CT slice of the abdomen"></canvas><div><h3><a href="ct.html">Computed tomography</a></h3><p>Shadows from hundreds of directions become one slice. Rebuild an image yourself, set the window, and balance noise against dose.</p><p class="topics">Projections, sinogram, filtered back-projection, Hounsfield units, windowing, helical scanning, dose, artefacts, contrast phases</p></div><span class="count" data-count="xray sino recon window volume dose helix ctart phases" data-total="16"></span></li>
+<li><canvas data-thumb="mri" role="img" aria-label="MRI slice of the head"></canvas><div><h3><a href="mri.html">Magnetic resonance imaging</a></h3><p>Tip the spins, listen to them relax, and turn the signal into pictures with very different contrast.</p><p class="topics">Resonance, T1 and T2, TR, TE and TI, spin echo, gradients, k-space, pulse sequences, signal-to-noise, artefacts, diffusion</p></div><span class="count" data-count="spin relax spinecho weight encode kspace sequence mrparam mrart diffusion" data-total="17"></span></li>
+<li><canvas data-thumb="us" role="img" aria-label="Ultrasound image of the liver"></canvas><div><h3><a href="ultrasound.html">Ultrasound</a></h3><p>Send a pulse, time the echo. Steer a beam with nothing but delays, choose a probe, and listen to blood flow.</p><p class="topics">Waves, impedance, resolution, attenuation, beamforming, probes, B-mode, speckle, Doppler, 3D ultrasound</p></div><span class="count" data-count="wave echo tradeoff beam probes pipeline scanner doppler sweep" data-total="15"></span></li>
+</ul>
+</section>
+<section class="part" id="analysis">
+<h2>Understanding images</h2>
+<p>A scan is only numbers until someone, or something, interprets it. The neural networks in these chapters run and train in your browser.</p>
+<ul class="cards">
+<li><canvas data-thumb="seg" role="img" aria-label="CT slice with coloured organs"></canvas><div><h3><a href="segmentation.html">Segmentation</a></h3><p>Decide which pixels belong to the liver. Start with a threshold, then open up a trained U-Net and teach one of your own.</p><p class="topics">Thresholds, region growing, convolution, CNN, receptive field, U-Net, loss functions, training, overfitting, augmentation, transformers, Dice, domain shift</p></div><span class="count" data-count="labels threshold seglab conv recfield unet inside gd trainnet augment arch attention metrics shift" data-total="25"></span></li>
+<li><canvas data-thumb="reg" role="img" aria-label="CT and MRI on top of each other, not yet aligned"></canvas><div><h3><a href="registration.html">Registration</a></h3><p>Lay two scans on top of each other, even if they look nothing alike or the patient has taken a breath in between.</p><p class="topics">Rigid, affine and deformable transforms, mutual information, interpolation, optimisation, Demons, ICP, VoxelMorph, spatial transformers</p></div><span class="count" data-count="match warp resamp pyramid demons icp vmarch vmtrain" data-total="14"></span></li>
+</ul>
+</section>
+<section class="part" id="compare">
+<h2>CT, MRI or ultrasound?</h2>
+<div class="tbl"><table><thead><tr><th></th><th>CT</th><th>MRI</th><th>Ultrasound</th></tr></thead><tbody>
+<tr><th scope="row">Measures</th><td>Absorption of X-rays</td><td>Hydrogen and its surroundings</td><td>Echoes at tissue borders</td></tr>
+<tr><th scope="row">Scan time</th><td>Seconds</td><td>15 to 60 minutes</td><td>Live</td></tr>
+<tr><th scope="row">Typical detail</th><td>0.5 mm</td><td>0.5 to 1 mm in plane</td><td>0.1 to 3 mm, depending on depth</td></tr>
+<tr><th scope="row">Brightness scale</th><td>Fixed (Hounsfield units)</td><td>Relative</td><td>Relative</td></tr>
+<tr><th scope="row">Best at</th><td>Bone, lung, bleeding, emergencies</td><td>Brain, joints, soft tissue, tumours</td><td>Pregnancy, heart, vessels, guiding needles</td></tr>
+<tr><th scope="row">Limits</th><td>Ionising radiation</td><td>Strong magnet, noise, cost</td><td>Blocked by bone and gas, depends on the operator</td></tr>
+</tbody></table></div>
+</section>
+<section class="part" id="how">
+<h2>How to use this course</h2>
 <div class="how">
-<div><h3>Play first</h3><p>Every idea comes with something to drag or tune. Try it before you read the explanation. Breaking things is encouraged.</p></div>
-<div><h3>Dig when curious</h3><p>The main text needs no maths. Sections called “Under the hood” hold the equations, algorithms and practical traps.</p></div>
-<div><h3>Take the challenges</h3><p>Small goals under each demo tick themselves off. Progress stays in your browser. <button class="btn alt" type="button" data-reset hidden>Clear my progress</button></p></div>
+<div><h3>Play first</h3><p>Every idea comes with something to move. The exercises under each demo tick themselves off when you have solved them.</p></div>
+<div><h3>Go as deep as you like</h3><p>The main text needs no mathematics. Open "Technical detail" for equations, typical values and practical advice.</p></div>
+<div><h3>Look things up</h3><p>Underlined terms show a short definition. Each chapter ends with its key parameters, and the <a href="glossary.html">glossary</a> collects every term.</p></div>
 </div>
+<p><button class="btn alt" type="button" data-reset hidden>Reset my progress</button></p>
 </section>
 </div>
 </main>
 
-<footer><div class="wrap"><p>For learning only. The simulations are simplified on purpose and are not medical advice, a diagnostic tool, or a safety reference for real robots.</p></div></footer>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
 </body>
 </html>

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CT: computed tomography explained | Seeing Inside</title>
+<meta name="description" content="How CT scanners turn X-ray shadows into slices: attenuation, sinograms, filtered back-projection, Hounsfield units, windowing, dose, helical scanning, artefacts and contrast phases, with live simulations.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/site.css">
+<script defer src="assets/js/core.js"></script>
+<script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/bodies.js"></script>
+<script defer src="assets/js/ct.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html" aria-current="page">CT</a><a href="mri.html">MRI</a><a href="ultrasound.html">Ultrasound</a><a href="segmentation.html">Segmentation</a><a href="registration.html">Registration</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<div class="wrap chapter">
+<aside class="toc" aria-label="On this page"></aside>
+<main id="main">
+<header class="lede">
+<h1>Computed tomography</h1>
+<p>A CT scanner takes hundreds of X-ray shadows from all around the body and calculates what must be inside to explain them all. The result is a stack of slices in which every point carries a calibrated number.</p>
+<dl class="facts">
+<div><dt>What it measures</dt><dd>How strongly tissue weakens X-rays</dd></div>
+<div><dt>Scale</dt><dd>Hounsfield units (water 0, air −1000)</dd></div>
+<div><dt>Typical detail</dt><dd>0.5 mm in every direction</dd></div>
+<div><dt>Scan time</dt><dd>1 to 10 seconds</dd></div>
+<div><dt>Price</dt><dd>Ionising radiation, about 1 to 10 mSv</dd></div>
+</dl>
+</header>
+
+<section id="xrays">
+<h2 data-short="X-rays and matter">An X-ray image is a shadow</h2>
+
+<p>X-ray photons either pass through tissue untouched, get absorbed, or get knocked off course. Dense material and heavy atoms stop more of them. The detector counts the survivors, so it measures how much material was in the way, and nothing about where along the path it was.</p>
+
+<p>How strongly a material weakens the beam is its <a class="t" href="glossary.html#mu">attenuation coefficient</a>, written μ. It depends on the material and on the energy of the photons.</p>
+
+<figure class="demo" data-demo="xray">
+  <figcaption><h3>Send photons through tissue</h3><p>Each streak is one photon. Change the material, its thickness and the photon energy, and watch how many reach the detector.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="half">Find a thickness that stops half of the photons.</li>
+    <li data-goal="bone">Choose an energy at which bone stops X-rays more than 5 times as well as soft tissue.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: Beer–Lambert, photoelectric absorption and Compton scatter</summary>
+<div>
+<p>Every thin layer removes the same fraction of the beam, so intensity falls exponentially. Taking the logarithm turns the product into a sum, which is the line integral that reconstruction needs:</p>
+
+$$I=I_0\,e^{-\int\mu(s)\,ds}\qquad\Longrightarrow\qquad p=-\ln\frac{I}{I_0}=\int\mu(s)\,ds$$
+
+<p>Two effects matter at medical energies:</p>
+
+<ul><li><strong>Photoelectric absorption</strong> removes the photon completely. It grows roughly with \(Z^3/E^3\), so it is strong in calcium and iodine and fades quickly as energy rises. It creates most of the contrast.</li><li><strong>Compton scatter</strong> deflects the photon. It depends mainly on electron density and changes little with energy. Above about 30 keV it dominates in soft tissue. Scattered photons that reach the detector from a wrong direction add haze, which is why detectors carry an anti-scatter grid.</li></ul>
+
+<p>Elements absorb strongly just above their K-edge, which for iodine lies at 33.2 keV. A real X-ray tube emits a broad spectrum up to the tube voltage. At 120 kV the average photon carries roughly 60 to 70 keV.</p>
+</div>
+</details>
+</section>
+
+<section id="sinogram">
+<h2 data-short="Shadows from every side">Shadows from every side</h2>
+
+<p>One shadow cannot separate a small dense object from a large soft one. Hundreds of shadows from different angles can. The X-ray tube and the detector turn around the patient together and record a <a class="t" href="glossary.html#projection">projection</a> at every step.</p>
+
+<p>Stack the projections on top of each other, one row per angle, and you get a <a class="t" href="glossary.html#sinogram">sinogram</a>. This is the raw data of CT.</p>
+
+<figure class="demo" data-demo="sino">
+  <figcaption><h3>Record a sinogram</h3><p>The source turns around an abdominal slice. Drag the orange ring to any point in the body and follow its trace on the right.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="flat">Find the point whose trace is a straight vertical line.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the Radon transform and the Fourier slice theorem</summary>
+<div>
+<p>For a parallel beam at angle \(\theta\), the projection of the slice \(\mu(x,y)\) is</p>
+
+$$p(\theta,t)=\iint\mu(x,y)\;\delta(x\cos\theta+y\sin\theta-t)\;dx\,dy$$
+
+<p>This is the Radon transform. A point at distance \(r\) from the centre traces \(t=r\cos(\theta-\varphi)\), which is the sine curve you see.</p>
+
+<p>The <strong>Fourier slice theorem</strong> explains why reconstruction is possible at all: the 1D Fourier transform of a projection equals a line through the centre of the 2D Fourier transform of the image, at the same angle. Collect all angles and the whole plane is filled.</p>
+
+<p>Real scanners use a fan or cone of rays from a single focal spot. The data can be resorted into parallel rays (rebinning), or the formulas are adapted with distance weights. Half a turn plus the fan angle is enough for a complete data set.</p>
+</div>
+</details>
+</section>
+
+<section id="reconstruction">
+<h2 data-short="Reconstruction">From shadows back to a slice</h2>
+
+<p>The simplest idea is to smear each projection back over the image along the direction it came from. Where many smears overlap, something must be there. This is <a class="t" href="glossary.html#backprojection">back-projection</a>, and it gives the right shapes under a thick fog.</p>
+
+<p>The fix is surprisingly small. Sharpen each projection first, so that every edge gets a slight negative rim. After smearing, the rims cancel the fog. That is <a class="t" href="glossary.html#fbp">filtered back-projection</a>, the workhorse of CT for decades.</p>
+
+<figure class="demo" data-demo="recon">
+  <figcaption><h3>Rebuild the slice</h3><p>Choose a method and the number of projections, then watch the image build up from real projection data.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="streak">Produce streaks by using too few projections.</li>
+    <li data-goal="clean">Reconstruct a clean slice from at least 180 projections.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the ramp filter, kernels, iterative and deep-learning reconstruction</summary>
+<div>
+<p>In polar coordinates the inverse Fourier transform picks up a factor \(|\omega|\), because the lines through the centre lie far apart at high frequencies. That factor is the ramp filter:</p>
+
+$$\mu(x,y)=\int_0^{\pi}\!\Big[\int P(\theta,\omega)\,|\omega|\,W(\omega)\,e^{i2\pi\omega t}\,d\omega\Big]_{t=x\cos\theta+y\sin\theta}d\theta$$
+
+<p>The ramp amplifies high frequencies, and with them the noise. The window \(W(\omega)\) tames it. Vendors sell these windows as <strong>reconstruction kernels</strong>: soft kernels for organs, sharp ones for bone and lung.</p>
+
+<h4>Iterative reconstruction</h4>
+
+<p>Treat the image \(\mathbf{x}\) as unknown, model the scanner with a matrix \(\mathbf{A}\), and find the image that best explains the measurement \(\mathbf{p}\), weighted by how reliable each ray is (\(\mathbf{W}\)):</p>
+
+$$\hat{\mathbf{x}}=\arg\min_{\mathbf{x}\ge0}\;\tfrac12\lVert\mathbf{A}\mathbf{x}-\mathbf{p}\rVert_{\mathbf{W}}^2+\beta R(\mathbf{x})$$
+
+<p>\(R\) prefers plausible images, for example smooth regions with sharp borders. This allows lower doses at the price of computing time and a slightly different noise texture. The demo uses a simple member of this family (SART with edge-preserving smoothing).</p>
+
+<h4>Deep-learning reconstruction</h4>
+
+<p>Current scanners also offer networks trained to map noisy, low-dose reconstructions to high-dose ones. They keep the familiar texture better. As with any trained model, the open question is how they behave on rare findings that the training data did not contain.</p>
+</div>
+</details>
+</section>
+
+<section id="hounsfield">
+<h2 data-short="Hounsfield units, windows">Hounsfield units and windowing</h2>
+
+<p>CT numbers are calibrated. Water is 0 and air is −1000 on every scanner in the world, so a value of −80 means fat in any hospital. The unit is the <a class="t" href="glossary.html#hounsfield">Hounsfield unit</a>, HU.</p>
+
+<div class="tbl "><table><thead><tr><th>Tissue</th><th>CT number (HU)</th><th>Tissue</th><th>CT number (HU)</th></tr></thead><tbody><tr><td>Air</td><td>−1000</td><td>Muscle, organs without contrast</td><td>35 to 65</td></tr><tr><td>Lung</td><td>−900 to −500</td><td>Fresh blood clot</td><td>50 to 80</td></tr><tr><td>Fat</td><td>−120 to −80</td><td>Organs after contrast</td><td>80 to 200</td></tr><tr><td>Water, clear fluid</td><td>0 to 15</td><td>Spongy bone</td><td>150 to 400</td></tr><tr><td>White / gray matter of the brain</td><td>25 / 38</td><td>Dense bone</td><td>700 to 2000</td></tr></tbody></table></div>
+
+<p>That range covers thousands of values, and your eye separates only a few dozen grays at once. So you choose which part of the scale to show. The <a class="t" href="glossary.html#window">window width</a> is how many values get spread from black to white, and the level is the one in the middle.</p>
+
+<figure class="demo" data-demo="window">
+  <figcaption><h3>Find the tumour in the liver</h3><p>Same data, different window. Point at the image to read its CT numbers, and drag in the histogram to move the level.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="gas">Choose a window for looking at gas and lung.</li>
+    <li data-goal="lesion">Make the tumour in the liver visible.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the definition, and what one number can hide</summary>
+<div>
+$$HU=1000\cdot\frac{\mu-\mu_{water}}{\mu_{water}-\mu_{air}}$$
+
+<p>Because \(\mu\) depends on energy, CT numbers of bone and iodine change with tube voltage, while water stays at 0 by definition. Small structures suffer from the <strong>partial volume effect</strong>: a voxel that is half bone and half fat gets the average, which looks like something else entirely. Thinner slices reduce it.</p>
+
+<p>Two different materials can share one CT number, such as a faint calcification and iodine. <strong>Dual-energy</strong> and <strong>photon-counting</strong> CT measure attenuation at two or more energies and tell them apart. They can then compute iodine maps, virtual scans without contrast, or virtual images at a single photon energy.</p>
+</div>
+</details>
+</section>
+
+<section id="volume">
+<h2 data-short="From slices to a volume">From slices to a volume</h2>
+
+<p>Stacked slices form a volume of small bricks, called <a class="t" href="glossary.html#voxel">voxels</a>. When the bricks are close to cubes, you can cut the volume in any direction with the same quality. This is <a class="t" href="glossary.html#mpr">multiplanar reformatting</a>, and it is how nearly all CT is read today.</p>
+
+<figure class="demo" data-demo="volume">
+  <figcaption><h3>Three planes and a hidden lump</h3><p>This leg is a synthetic CT after contrast. Drag the cross-hairs in any view and the other two follow. Then try the thick-slab modes.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="mass">Put the cross-hairs on the lump in the muscle.</li>
+    <li data-goal="mip">Show the vessels with a maximum projection of at least 40 mm.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: voxel spacing, orientation and the matrix everyone gets wrong once</summary>
+<div>
+<p>A 512 × 512 image over a 360 mm <a class="t" href="glossary.html#fov">field of view</a> has pixels of 0.7 mm. Slice thickness is set separately, so voxels are often longer than they are wide. The leg above uses 1.2 × 1.2 × 2.5 mm.</p>
+
+<p>Every volume carries a 4×4 matrix that turns voxel indices into patient coordinates:</p>
+
+$$\begin{bmatrix}x\\y\\z\\1\end{bmatrix}=\begin{bmatrix}\mathbf{R}\,\mathrm{diag}(s_x,s_y,s_z)&\mathbf{o}\\ \mathbf{0}&1\end{bmatrix}\begin{bmatrix}i\\j\\k\\1\end{bmatrix}$$
+
+<p>Here \(s\) is spacing, \(\mathbf{o}\) the origin and \(\mathbf{R}\) the orientation. File formats disagree on the axes. DICOM points x to the patient's <strong>left</strong> and y to the <strong>back</strong> (LPS). NIfTI points x to the <strong>right</strong> and y to the <strong>front</strong> (RAS). Mix them up and left becomes right. Always check against an asymmetric organ, such as the liver.</p>
+</div>
+</details>
+</section>
+
+<section id="dose">
+<h2 data-short="Dose and noise">Dose, noise and detail</h2>
+
+<p>Photons arrive at random, like raindrops. Count few of them and neighbouring pixels differ by chance, which you see as grain. More photons mean less noise and more radiation. Almost every setting on a CT console trades between noise, detail and dose.</p>
+
+<figure class="demo" data-demo="dose">
+  <figcaption><h3>Set up a low-dose scan</h3><p>This is the abdomen after contrast. The dashed ring appears once the tumour stands out clearly from the noise.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="lost">Make the tumour disappear in the noise.</li>
+    <li data-goal="low">Get contrast ÷ noise above 3 with an effective dose of 3 mSv or less.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: noise, resolution and the dose quantities</summary>
+<div>
+<p>For a detector that counts \(N\) photons, the noise in the projection is \(\sigma_p\approx1/\sqrt N\). In the image it follows roughly</p>
+
+$$\sigma\propto\frac{1}{\sqrt{\text{mAs}\cdot\text{slice thickness}\cdot \Delta x^{3}}}$$
+
+<p>so doubling the in-plane resolution at constant noise costs about eight times the dose.</p>
+
+<ul><li><strong>CTDI<sub>vol</sub></strong> (mGy) is the average dose inside a standard plastic cylinder. It describes the scanner output, and not what a particular patient absorbs.</li><li><strong>DLP</strong> (mGy·cm) is CTDI<sub>vol</sub> times the scan length.</li><li><strong>Effective dose</strong> (mSv) weights the organs by sensitivity. It is estimated as \(E=k\cdot DLP\), with \(k\approx0.015\) for the adult abdomen.</li></ul>
+
+<p>For scale: natural background radiation is about 2 to 3 mSv per year, a chest X-ray about 0.1 mSv, a head CT about 2 mSv, an abdominal CT about 5 to 10 mSv. Automatic exposure control adapts the current to the patient's size and to the angle of view.</p>
+</div>
+</details>
+</section>
+
+<section id="helical">
+<h2 data-short="Helical scanning">Scanning while moving</h2>
+
+<p>Instead of stopping for every slice, the table slides through the turning gantry and the X-ray tube draws a helix around the patient. A detector with many rows covers several centimetres per turn, and a whole chest fits into one breath-hold.</p>
+
+<p><a class="t" href="glossary.html#pitch">Pitch</a> is how far the table moves per turn, divided by the width of the beam.</p>
+
+<figure class="demo" data-demo="helix">
+  <figcaption><h3>Cover 40 cm of body</h3><p>Watch the path of the tube, and below it which positions were seen from which angle.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="gap">Move the table so fast that data are missing.</li>
+    <li data-goal="fast">Cover 40 cm in under 2 seconds with a pitch of 1.5 or less.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+</section>
+
+<section id="artefacts">
+<h2 data-short="Artefacts">When the picture lies</h2>
+
+<p>Reconstruction assumes that every ray was measured perfectly and that nothing moved. Each broken assumption leaves a typical fingerprint. Learn to recognise it, and you can often tell the cause from the image alone.</p>
+
+<figure class="demo" data-demo="ctart">
+  <figcaption><h3>Break the scanner</h3><p>Choose a fault and compare the sinogram with the image. Then let the demo test you.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="three">Identify three unknown faults in a row.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+</section>
+
+<section id="contrast">
+<h2 data-short="Contrast and timing">Contrast agents and timing</h2>
+
+<p>Blood, liver and tumour have almost the same CT number. Iodine injected into a vein changes that for a few minutes. It reaches the aorta after about 20 seconds, then organs one after another. Because tissues fill and empty at different speeds, <em>when</em> you scan matters as much as <em>how</em>.</p>
+
+<figure class="demo" data-demo="phases">
+  <figcaption><h3>Catch the right moment</h3><p>Drag in the graph to choose when to scan. The dashed ring marks the tumour.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="hyper">Find the moment when the tumour shines brightest against the liver.</li>
+    <li data-goal="wash">Find a phase in which the tumour is darker than the liver.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<p>Iodine contrast can trigger allergic reactions, and it needs care in people with poor kidney function or an overactive thyroid. Many questions, such as kidney stones or bleeding in the brain, are better answered without it.</p>
+</section>
+
+<section id="parameters">
+<h2 data-short="Key parameters">Key parameters at a glance</h2>
+
+<div class="tbl params"><table><thead><tr><th>Parameter</th><th>What it controls</th><th>Typical values</th><th>Raising it</th></tr></thead><tbody><tr><td>Tube voltage (kV)</td><td>Photon energy</td><td>70 to 140 kV</td><td>More penetration and dose, less iodine contrast</td></tr><tr><td>Tube current × time (mAs)</td><td>Number of photons</td><td>20 to 300 mAs</td><td>Less noise, proportionally more dose</td></tr><tr><td>Rotation time</td><td>Duration of one turn</td><td>0.25 to 1 s</td><td>More photons per turn, more motion blur</td></tr><tr><td>Collimation</td><td>Width of the beam along the body</td><td>10 to 160 mm</td><td>Faster coverage, more scatter</td></tr><tr><td>Pitch</td><td>Table travel per turn ÷ beam width</td><td>0.5 to 1.5</td><td>Faster scan, lower dose, risk of gaps</td></tr><tr><td>Slice thickness</td><td>Length of the voxel along the body</td><td>0.5 to 5 mm</td><td>Less noise, more partial volume effect</td></tr><tr><td>Field of view, matrix</td><td>Pixel size = field of view ÷ matrix</td><td>200 to 500 mm, 512 × 512</td><td>A larger field gives larger pixels</td></tr><tr><td>Kernel</td><td>Sharpness of the reconstruction</td><td>Soft to ultra-sharp</td><td>Sharper edges, more noise</td></tr><tr><td>Window width and level</td><td>Display only, the data stay the same</td><td>400 / 40 for organs</td><td>Wider: less visible contrast</td></tr><tr><td>Contrast delay</td><td>Which vessels and organs are bright</td><td>20 to 180 s</td><td>Later phase</td></tr></tbody></table></div>
+</section>
+
+<section id="vocabulary">
+<h2>Vocabulary</h2>
+
+<dl class="terms" data-terms="ct.html"></dl>
+</section>
+
+<section id="check">
+<h2>Check yourself</h2>
+
+<div class="quiz"><script type="application/json">[
+{"q":"A region in the liver measures −5 HU. What is it most likely?","a":["Fat","Fluid, such as a cyst","Fresh blood"],"c":1,"why":"Water is 0 HU by definition, and clear fluid lies close to it. Fat is near −100 and fresh blood above 50."},
+{"q":"You want to halve the image noise by raising the tube current alone. The dose becomes","a":["twice as high","four times as high","eight times as high"],"c":1,"why":"Noise falls with the square root of the photon count, so half the noise needs four times the photons."},
+{"q":"Concentric rings appear around the centre of every slice. What do you suspect?","a":["The patient moved","A faulty detector element","Too little contrast agent"],"c":1,"why":"A miscalibrated element makes the same error at every angle. That is a vertical line in the sinogram and a ring in the image."},
+{"q":"Why does filtered back-projection sharpen the projections first?","a":["To remove noise","To cancel the blur that back-projection creates","To convert them to Hounsfield units"],"c":1,"why":"Plain smearing oversamples the centre of Fourier space. The ramp filter compensates for it, at the price of more noise."},
+{"q":"Which change makes iodine stand out more without adding dose?","a":["Lower tube voltage","Wider window","Higher pitch"],"c":0,"why":"At lower voltage, more photons sit just above the K-edge of iodine at 33 keV. In large patients, noise limits how low you can go."}
+]</script></div>
+
+<div class="next"><div><h2>Next: MRI</h2><p>The same body without X-rays, seen through the behaviour of hydrogen atoms.</p></div><a class="btn" href="mri.html">Open MRI</a></div>
+</section>
+
+</main>
+</div>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
+</body>
+</html>

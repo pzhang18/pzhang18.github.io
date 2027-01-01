@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MRI: magnetic resonance imaging explained | Seeing Inside</title>
+<meta name="description" content="How MRI works: spins and resonance, T1 and T2 relaxation, TR, TE and TI, spin echo and gradient echo, gradients and k-space, pulse sequences, scan parameters, artefacts and diffusion, with live simulations.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<script>try{var t=JSON.parse(localStorage.getItem('si-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="assets/vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="assets/css/site.css">
+<script defer src="assets/js/core.js"></script>
+<script defer src="assets/js/glossary.js"></script>
+<script defer src="assets/js/bodies.js"></script>
+<script defer src="assets/js/mri.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-in"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7 15.5c0-4.800 3.600-7.200 7.800-7.200s4.800 3 2.400 6-1.200 6.600-4.800 6.600S7 19 7 15.500z" fill="var(--blue)"/><circle cx="22.500" cy="18.500" r="3" fill="var(--orange)"/></svg>Seeing Inside</a><nav aria-label="Chapters"><a href="ct.html">CT</a><a href="mri.html" aria-current="page">MRI</a><a href="ultrasound.html">Ultrasound</a><a href="segmentation.html">Segmentation</a><a href="registration.html">Registration</a><a href="glossary.html">Glossary</a></nav><button class="theme" type="button" aria-label="Switch theme"></button></div></header>
+<div class="wrap chapter">
+<aside class="toc" aria-label="On this page"></aside>
+<main id="main">
+<header class="lede">
+<h1>Magnetic resonance imaging</h1>
+<p>MRI listens to hydrogen. A strong magnet lines up the atoms in your body, a radio pulse tips them over, and the faint signal they send back reveals which tissue they are in. No radiation, superb contrast, and a great deal of waiting.</p>
+<dl class="facts">
+<div><dt>What it measures</dt><dd>Density and relaxation of hydrogen nuclei</dd></div>
+<div><dt>Scale</dt><dd>Relative, no fixed units</dd></div>
+<div><dt>Typical detail</dt><dd>0.5 to 1 mm in plane, 1 to 5 mm slices</dd></div>
+<div><dt>Scan time</dt><dd>15 to 60 minutes, 1 to 6 per sequence</dd></div>
+<div><dt>Price</dt><dd>Noise, cost, and strict magnet safety</dd></div>
+</dl>
+</header>
+
+<section id="spins">
+<h2 data-short="Spins and resonance">A compass needle in every hydrogen atom</h2>
+
+<p>The nucleus of a hydrogen atom behaves like a tiny magnet. Your body, mostly water and fat, holds an enormous number of them. Normally they point everywhere. Inside a strong field a tiny surplus lines up with it, about 10 in a million at 3 tesla. That surplus is the <a class="t" href="glossary.html#magnetisation">magnetisation</a> that MRI works with.</p>
+
+<p>Tip it out of line and it swings around the field at a precise rate, the <a class="t" href="glossary.html#larmor">Larmor frequency</a>. Only a radio pulse at exactly that frequency can tip it. That is the <em>resonance</em> in magnetic resonance.</p>
+
+<figure class="demo" data-demo="spin">
+  <figcaption><h3>Tip the magnetisation</h3><p>White arrow: the magnetisation. Orange: the part that lies across the field, the only part a coil can hear. Time is slowed down enormously. Drag to turn the view.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="ninety">Tip the magnetisation fully across the field.</li>
+    <li data-goal="invert">Turn it upside down.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: Larmor equation, Bloch equation, and how few spins do the work</summary>
+<div>
+<p>The precession frequency is proportional to the field:</p>
+
+$$f_0=\frac{\gamma}{2\pi}B_0,\qquad \frac{\gamma}{2\pi}=42.58\ \text{MHz/T for hydrogen}$$
+
+<p>That gives 63.9 MHz at 1.5 T and 127.7 MHz at 3 T, close to FM radio. This is why scanner rooms are shielded.</p>
+
+<p>A pulse of strength \(B_1\) and duration \(\tau\) tips the magnetisation by the <a class="t" href="glossary.html#flip-angle">flip angle</a> \(\alpha=\gamma B_1\tau\). Everything that follows is captured by the Bloch equation:</p>
+
+$$\frac{d\mathbf{M}}{dt}=\gamma\,\mathbf{M}\times\mathbf{B}-\frac{M_x\hat x+M_y\hat y}{T_2}-\frac{(M_z-M_0)\,\hat z}{T_1}$$
+
+<p>The surplus that creates \(M_0\) grows with field strength, and that is the main reason to build stronger magnets.</p>
+</div>
+</details>
+</section>
+
+<section id="relaxation">
+<h2 data-short="T1 and T2">T1 and T2: two clocks in every tissue</h2>
+
+<p>After the pulse, two things happen at the same time, each at its own pace.</p>
+
+<ul><li><strong><a class="t" href="glossary.html#t1">T1</a> recovery:</strong> the magnetisation grows back along the field as spins hand energy to their surroundings. Fat is quick, water is slow.</li><li><strong><a class="t" href="glossary.html#t2">T2</a> decay:</strong> the spins fall out of step with each other and the signal fades. Dense tissue is quick, water is slow.</li></ul>
+
+<p>These two clocks differ from tissue to tissue, and they change with disease. MRI turns the differences into contrast with two settings: how long you wait between pulses (<a class="t" href="glossary.html#tr">TR</a>), and how long you wait before listening (<a class="t" href="glossary.html#te">TE</a>).</p>
+
+<figure class="demo" data-demo="relax">
+  <figcaption><h3>Set the two clocks</h3><p>Drag inside either graph to set TR and TE, and watch the brightness of four tissues.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="t1">Make a T1-weighted setting: white matter brighter than gray matter, fluid dark.</li>
+    <li data-goal="t2">Make a T2-weighted setting: fluid brightest, white matter darkest.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: signal equations and typical values</summary>
+<div>
+<p>For a spin echo with long enough TR relative to TE, the signal is</p>
+
+$$S=\rho\,\big(1-e^{-TR/T_1}\big)\,e^{-TE/T_2}$$
+
+<p>For a spoiled gradient echo with flip angle \(\alpha\),</p>
+
+$$S=\rho\,\frac{\sin\alpha\,(1-e^{-TR/T_1})}{1-\cos\alpha\;e^{-TR/T_1}}\,e^{-TE/T_2^*}$$
+
+<p>which is largest at the Ernst angle \(\cos\alpha_E=e^{-TR/T_1}\).</p>
+
+<div class="tbl "><table><thead><tr><th>Tissue at 1.5 T</th><th>T1 (ms)</th><th>T2 (ms)</th></tr></thead><tbody><tr><td>Fat</td><td>290</td><td>75</td></tr><tr><td>White matter</td><td>600</td><td>80</td></tr><tr><td>Liver</td><td>590</td><td>46</td></tr><tr><td>Gray matter</td><td>950</td><td>100</td></tr><tr><td>Muscle</td><td>1000</td><td>42</td></tr><tr><td>Blood</td><td>1440</td><td>190</td></tr><tr><td>Cerebrospinal fluid</td><td>4300</td><td>2000</td></tr></tbody></table></div>
+
+<p>Published values vary with method and temperature. T1 gets longer as the field gets stronger, T2 changes little. T2 can never exceed 2·T1. Contrast agents based on gadolinium shorten T1, so they make tissue bright on T1-weighted images.</p>
+</div>
+</details>
+</section>
+
+<section id="echo">
+<h2 data-short="The spin echo">The spin echo: a rescue for lost signal</h2>
+
+<p>In practice the signal dies much faster than T2 predicts. The field is never perfectly even, so some spins run a little fast and others a little slow, and soon they cancel each other. This faster decay is called <a class="t" href="glossary.html#t2star">T2*</a>.</p>
+
+<p>The cure is one of the most elegant ideas in MRI. Picture runners on a track, all at different but constant speeds. Halfway through, everyone turns around. The fast ones have farther to go back, and they all cross the start line together.</p>
+
+<figure class="demo" data-demo="spinecho">
+  <figcaption><h3>Bring the signal back</h3><p>Each coloured line is a group of spins. Blue ones are slow, orange ones fast.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="lost">Lose most of the signal by switching the 180° pulse off.</li>
+    <li data-goal="echo">Recover it in a clearly uneven field.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: what the echo can and cannot repair</summary>
+<div>
+<p>The observed decay rate has two parts:</p>
+
+$$\frac{1}{T_2^*}=\frac{1}{T_2}+\gamma\,\Delta B$$
+
+<p>The 180° pulse reverses the phase gathered so far. Whatever is <em>constant</em> during TE cancels out, such as an uneven magnet or a nearby implant. Random processes do not cancel: molecules tumbling past each other (true T2) or moving to another place (diffusion).</p>
+
+<p>Sometimes T2* is exactly what you want. Blood with little oxygen shortens T2*, which makes veins, small bleeds and active brain regions visible. Functional MRI is built on this BOLD effect.</p>
+</div>
+</details>
+</section>
+
+<section id="weighting">
+<h2 data-short="Contrast and weighting">One head, many pictures</h2>
+
+<p>Change the timing and the same slice looks entirely different. An extra 180° pulse at the start adds a third knob, the <a class="t" href="glossary.html#ti">inversion time TI</a>. All tissues start upside down, recover through zero, and a tissue caught exactly at zero disappears.</p>
+
+<figure class="demo" data-demo="weight">
+  <figcaption><h3>Find the lesions</h3><p>Four small lesions hide near the fluid-filled ventricles. Try the recipes, then design your own.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="flair">Blacken the fluid while the lesions stay bright.</li>
+    <li data-goal="fat">Make the fat under the scalp disappear.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<div class="tbl "><table><thead><tr><th>Weighting</th><th>TR</th><th>TE</th><th>Bright</th><th>Good for</th></tr></thead><tbody><tr><td>T1</td><td>short, 400 to 700 ms</td><td>short, under 20 ms</td><td>Fat, contrast agent, some bleeds</td><td>Anatomy, scans after contrast</td></tr><tr><td>T2</td><td>long, over 2500 ms</td><td>long, 80 to 120 ms</td><td>Fluid, swelling, most lesions</td><td>Finding disease</td></tr><tr><td>Proton density</td><td>long</td><td>short</td><td>Cartilage, gray matter</td><td>Joints</td></tr><tr><td>FLAIR</td><td>very long, 9000 ms</td><td>long</td><td>Lesions, while free fluid is black</td><td>Multiple sclerosis, stroke</td></tr><tr><td>STIR</td><td>long</td><td>medium</td><td>Swelling, while fat is black</td><td>Bone marrow, joints</td></tr></tbody></table></div>
+
+<details class="deep">
+<summary>Technical detail: inversion recovery</summary>
+<div>
+$$S=\rho\,\big|1-2e^{-TI/T_1}+e^{-TR/T_1}\big|\,e^{-TE/T_2}$$
+
+<p>A tissue vanishes when the bracket is zero. For long TR that happens at \(TI_{null}=T_1\ln2\), or more precisely</p>
+
+$$TI_{null}=T_1\Big[\ln 2-\ln\!\big(1+e^{-TR/T_1}\big)\Big]$$
+
+<p>Fat needs about 200 ms. Cerebrospinal fluid needs about 2400 ms at a TR of 9000 ms.</p>
+</div>
+</details>
+</section>
+
+<section id="gradients">
+<h2 data-short="Where does it come from?">Where does the signal come from?</h2>
+
+<p>So far, the coil hears the whole body at once. Extra coils, the <a class="t" href="glossary.html#gradient">gradients</a>, make the field slightly stronger towards one side. Now the resonance frequency depends on position, and a pitch can be translated into a place.</p>
+
+<figure class="demo" data-demo="encode">
+  <figcaption><h3>Hear the position</h3><p>Four tubes of water sit in a row. Turn on the gradient and read their positions from the spectrum.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="split">Separate the twin tubes in the middle.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: slice selection, frequency encoding, phase encoding</summary>
+<div>
+<p>Three gradients share the work in a standard 2D scan:</p>
+
+<ul><li><strong>Slice selection.</strong> While a gradient along the body is on, a pulse containing a narrow band of frequencies \(\Delta f\) tips only one slice. Its thickness is \(\Delta z=\Delta f/(\bar\gamma G_z)\), with \(\bar\gamma=\gamma/2\pi\).</li><li><strong>Frequency encoding.</strong> A second gradient is on during the readout. Each column of the slice then answers at its own frequency.</li><li><strong>Phase encoding.</strong> A third gradient is switched on briefly before the readout, and it twists the phase along the remaining direction. The measurement is repeated with a different twist for every line, which is why MRI takes time.</li></ul>
+
+<p>Gradients reach 40 to 80 mT/m and switch within a fraction of a millisecond. The forces on the gradient coils make the loud knocking.</p>
+</div>
+</details>
+</section>
+
+<section id="kspace">
+<h2 data-short="k-space">k-space: the image in disguise</h2>
+
+<p>MRI never measures pixels. It measures how much of each stripe pattern the image contains, from broad waves to fine ripples. These numbers fill a grid called <a class="t" href="glossary.html#kspace">k-space</a>, and a <a class="t" href="glossary.html#fourier">Fourier transform</a> turns it into the picture.</p>
+
+<p>The centre of k-space holds the broad patterns, which carry brightness and contrast. The outside holds the fine ones, which carry edges.</p>
+
+<figure class="demo" data-demo="kspace">
+  <figcaption><h3>Play with the raw data</h3><p>Keep only parts of k-space and see what happens to the image. Drag the ring to see which pattern a single point stands for.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="centre">Get a recognisable head from less than 5 % of the data.</li>
+    <li data-goal="fold">Make the image fold over itself.</li>
+    <li data-goal="spike">Ruin the image with a single wrong number.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: the signal equation, sampling rules and faster scanning</summary>
+<div>
+<p>With gradients \(\mathbf{G}(t)\), the signal is the Fourier transform of the image, sampled along a path that the gradients draw:</p>
+
+$$s(t)=\int\rho(\mathbf{r})\,e^{-i2\pi\,\mathbf{k}(t)\cdot\mathbf{r}}\,d\mathbf{r},\qquad \mathbf{k}(t)=\bar\gamma\int_0^t\mathbf{G}(\tau)\,d\tau$$
+
+<p>Two rules follow. The spacing of the samples sets the field of view, and the extent sets the resolution:</p>
+
+$$\Delta k=\frac{1}{FOV},\qquad k_{max}=\frac{1}{2\,\Delta x}$$
+
+<h4>Measuring less</h4>
+
+<ul><li><strong>Partial Fourier</strong> uses the near-symmetry of k-space and measures a little more than half.</li><li><strong><a class="t" href="glossary.html#parallel">Parallel imaging</a></strong> (SENSE, GRAPPA) skips lines and uses the different views of many receiver coils to unfold the image. The price is noise: \(SNR_R=SNR/(g\sqrt R)\), where \(R\) is the acceleration and \(g\ge1\) depends on the coils.</li><li><strong>Compressed sensing</strong> samples at random and searches for the simplest image that fits.</li><li><strong>Learned reconstruction</strong> trains a network, often an unrolled iterative algorithm, to do the same with better prior knowledge.</li></ul>
+</div>
+</details>
+</section>
+
+<section id="sequences">
+<h2 data-short="Pulse sequences">Pulse sequences: the score for the orchestra</h2>
+
+<p>A <a class="t" href="glossary.html#sequence">pulse sequence</a> is the timetable for radio pulses, gradients and listening. It decides contrast, speed and sensitivity to artefacts. Most of the hundreds of sequence names are variations of the four below.</p>
+
+<figure class="demo" data-demo="sequence">
+  <figcaption><h3>Read a sequence diagram</h3><p>The red line is now. On the right, you see which part of k-space is being measured at that moment.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="fill">Fill k-space completely with one of the faster sequences.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: how long does it take?</summary>
+<div>
+<p>For a 2D sequence, scan time is</p>
+
+$$T=\frac{TR\cdot N_{phase}\cdot N_{avg}}{ETL\cdot R}$$
+
+<p>where \(ETL\) is the echo train length (lines per repetition) and \(R\) the acceleration factor. During a long TR the scanner works on other slices, so many slices fit into the same time. A 3D sequence excites the whole slab and adds a second phase-encoding direction, which gives thin slices with good signal and multiplies the time accordingly.</p>
+</div>
+</details>
+</section>
+
+<section id="tradeoffs">
+<h2 data-short="Signal, detail, time">Signal, detail, time: pick two</h2>
+
+<p>Every voxel has to shout louder than the noise, and a smaller voxel contains fewer hydrogen atoms. Halve its edge length in all three directions and the signal drops to one eighth. To win that back by averaging alone, you would have to scan 64 times as long.</p>
+
+<figure class="demo" data-demo="mrparam">
+  <figcaption><h3>Design a protocol</h3><p>Adjust the scan until it is sharp, clean and short. The image shows the resolution and noise you would get.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="grain">Choose voxels so small that the signal drowns.</li>
+    <li data-goal="balance">Reach pixels of 1 mm or less and a signal-to-noise ratio of at least 20 in under 2 minutes.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: signal-to-noise ratio and bandwidth</summary>
+<div>
+$$SNR\propto B_0\cdot\Delta x\,\Delta y\,\Delta z\cdot\sqrt{\frac{N_{phase}\,N_{read}\,N_{avg}}{BW}}$$
+
+<p>The receiver <a class="t" href="glossary.html#bandwidth">bandwidth</a> \(BW\) is the range of frequencies recorded during readout. A low bandwidth collects less noise, but it means a longer readout and more chemical shift and distortion.</p>
+
+<p>Higher field gives more signal. It also increases artefacts near metal and air, and quadruples the radio power deposited in the body when the field doubles. That heating is limited by the specific absorption rate, SAR, in watts per kilogram.</p>
+</div>
+</details>
+</section>
+
+<section id="artefacts">
+<h2 data-short="Artefacts">When the picture lies</h2>
+
+<p>Because every k-space point affects every pixel, local problems can show up anywhere in the image. The pattern still points to the cause.</p>
+
+<figure class="demo" data-demo="mrart">
+  <figcaption><h3>Break the scanner</h3><p>Phase encoding runs up and down here. Choose a fault, compare image and k-space, then take the test.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="three">Identify three unknown faults in a row.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+</section>
+
+<section id="diffusion">
+<h2 data-short="Diffusion and beyond">Watching water move</h2>
+
+<p>Water molecules never sit still. Diffusion-weighted MRI adds two strong gradient pulses that cancel for molecules at rest. Molecules that moved in between lose signal. The image therefore shows how freely water can move, which depends on cells and fibres far too small to see directly.</p>
+
+<figure class="demo" data-demo="diffusion">
+  <figcaption><h3>Follow the molecules</h3><p>The orange molecules leave a trail. The ellipse shows how far all of them have spread on average.</p></figcaption>
+  <ul class="goals" aria-label="Exercises">
+    <li data-goal="all">Compare all three environments.</li>
+  </ul>
+  <noscript><p class="err">This demo needs JavaScript.</p></noscript>
+</figure>
+
+<details class="deep">
+<summary>Technical detail: b-value, ADC and diffusion tensor imaging</summary>
+<div>
+<p>The signal falls exponentially with the diffusion weighting \(b\) and the apparent diffusion coefficient:</p>
+
+$$S_b=S_0\,e^{-b\cdot ADC},\qquad b=\gamma^2G^2\delta^2\Big(\Delta-\frac{\delta}{3}\Big)$$
+
+<p>where \(G\) and \(\delta\) are the strength and duration of the gradient pulses and \(\Delta\) is the time between them. Two images with different \(b\) are enough for an ADC map.</p>
+
+<p>In fibres the spread depends on direction. Measure at least six directions and fit a 3×3 tensor. Its largest eigenvector points along the fibres, and the fractional anisotropy (0 to 1) says how strongly directed they are. The simulation uses illustrative values.</p>
+</div>
+</details>
+
+<h3>More things MRI can measure</h3>
+
+<ul><li><strong>Functional MRI</strong> follows small changes in blood oxygen while the brain works.</li><li><strong>MR angiography</strong> shows blood vessels, with or without contrast agent.</li><li><strong>Perfusion</strong> imaging tracks how much blood reaches a tissue.</li><li><strong>Spectroscopy</strong> separates molecules by their resonance frequency and measures the chemistry of a region.</li><li><strong>Quantitative mapping</strong> measures T1, T2 or fat content in real units instead of relative brightness.</li></ul>
+</section>
+
+<section id="safety">
+<h2 data-short="Safety">Staying safe around a magnet</h2>
+
+<p>MRI uses no ionising radiation, but the magnet is always on. Steel objects become projectiles. Before entering, everyone is screened for pacemakers, implants, metal fragments and aneurysm clips, which may be labelled MR Safe, MR Conditional or MR Unsafe.</p>
+
+<p>Radio pulses warm the body, so their power is limited. Fast gradient switching can tickle nerves and is loud enough to require hearing protection. Gadolinium contrast is well tolerated by most people, and is used with caution in severe kidney disease and pregnancy.</p>
+</section>
+
+<section id="parameters">
+<h2 data-short="Key parameters">Key parameters at a glance</h2>
+
+<div class="tbl params"><table><thead><tr><th>Parameter</th><th>What it controls</th><th>Typical values</th><th>Raising it</th></tr></thead><tbody><tr><td>Repetition time, TR</td><td>Time between excitations, T1 contrast</td><td>5 to 10,000 ms</td><td>Less T1 weighting, longer scan</td></tr><tr><td>Echo time, TE</td><td>Time until the echo, T2 contrast</td><td>2 to 120 ms</td><td>More T2 weighting, less signal</td></tr><tr><td>Inversion time, TI</td><td>Which tissue is nulled</td><td>100 to 2800 ms</td><td>Nulls tissue with longer T1</td></tr><tr><td>Flip angle</td><td>How far the magnetisation is tipped</td><td>5 to 180°</td><td>More T1 weighting in gradient echo</td></tr><tr><td>Field of view</td><td>Area covered</td><td>150 to 500 mm</td><td>More signal, coarser pixels at equal matrix</td></tr><tr><td>Matrix</td><td>Number of pixels</td><td>192 to 512</td><td>Finer detail, longer scan, less signal</td></tr><tr><td>Slice thickness</td><td>Depth of the voxel</td><td>1 to 8 mm</td><td>More signal, less detail across slices</td></tr><tr><td>Averages, NEX</td><td>Repeated measurements</td><td>1 to 4</td><td>Signal-to-noise grows with the square root</td></tr><tr><td>Echo train length</td><td>Lines per repetition</td><td>1 to 30, up to 256 in EPI</td><td>Faster scan, more blurring</td></tr><tr><td>Bandwidth</td><td>Frequency range of the readout</td><td>100 to 500 Hz per pixel</td><td>Less chemical shift, more noise</td></tr><tr><td>Acceleration, R</td><td>Share of lines skipped</td><td>2 to 4, higher with learned methods</td><td>Faster scan, more noise</td></tr><tr><td>b-value</td><td>Strength of diffusion weighting</td><td>0 to 2000 s/mm²</td><td>More diffusion contrast, less signal</td></tr></tbody></table></div>
+</section>
+
+<section id="vocabulary">
+<h2>Vocabulary</h2>
+
+<dl class="terms" data-terms="mri.html"></dl>
+</section>
+
+<section id="check">
+<h2>Check yourself</h2>
+
+<div class="quiz"><script type="application/json">[
+{"q":"Fluid is bright, white matter is dark. Which weighting is this?","a":["T1","T2","Proton density"],"c":1,"why":"Water keeps its signal for a long time, so at long TE it outshines everything else."},
+{"q":"What can a 180° refocusing pulse not bring back?","a":["Signal lost to an uneven magnet","Signal lost to true T2 decay","Signal lost next to an implant"],"c":1,"why":"The echo reverses constant frequency differences. True T2 comes from random interactions, which have no reverse."},
+{"q":"You keep only the central tenth of k-space. The image is","a":["sharp but without contrast","blurred, with correct contrast","folded over"],"c":1,"why":"The centre carries the coarse patterns, and with them brightness and contrast. Edges live further out."},
+{"q":"To double the signal-to-noise ratio by averaging, the scan takes","a":["twice as long","four times as long","eight times as long"],"c":1,"why":"Noise averages out with the square root of the number of measurements."},
+{"q":"Pale copies of the front of the belly are repeated up and down the image. The cause is","a":["breathing during the scan","metal","too small a voxel"],"c":0,"why":"Motion between k-space lines produces ghosts along the phase-encoding direction."}
+]</script></div>
+
+<div class="next"><div><h2>Next: ultrasound</h2><p>Live images from sound, with a probe that fits in your hand.</p></div><a class="btn" href="ultrasound.html">Open ultrasound</a></div>
+</section>
+
+</main>
+</div>
+<footer><div class="wrap"><p>For learning only. All patients shown are synthetic. The simulations are simplified on purpose and are not medical advice or a diagnostic tool.</p></div></footer>
+</body>
+</html>

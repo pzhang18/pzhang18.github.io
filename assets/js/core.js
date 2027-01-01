@@ -1,7 +1,7 @@
 /* Core: theme, page furniture, and the small toolkit every demo is built from. */
 (function () {
   'use strict';
-  const EMM = (window.EMM = { demos: {}, live: {}, views: new Set() });
+  const SI = (window.SI = { demos: {}, live: {}, views: new Set() });
   const TAU = Math.PI * 2;
 
   /* ---------- maths ---------- */
@@ -31,12 +31,29 @@
     }
     return a === src ? Float32Array.from(src) : a;
   }
-  EMM.m = { TAU, clamp, lerp, map, smooth, rng, blur, rad: (d) => (d * Math.PI) / 180, deg: (r) => (r * 180) / Math.PI };
+  /* smooth 2-D gradient noise, roughly −1..1 */
+  const P2 = new Uint8Array(512), GX = new Float32Array(256), GY = new Float32Array(256); { const r = rng(1234), p = Array.from({ length: 256 }, (_, i) => i); for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0; [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P2[i] = p[i & 255]; for (let i = 0; i < 256; i++) { GX[i] = Math.cos((i / 256) * TAU); GY[i] = Math.sin((i / 256) * TAU); } }
+  function noise2(x, y) {
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * u * (u * (u * 6 - 15) + 10), b = v * v * v * (v * (v * 6 - 15) + 10), X = i & 255, Y = j & 255, g = (q, w, e, f) => { const h = P2[P2[q & 255] + (w & 255)]; return GX[h] * e + GY[h] * f; };
+    return 1.5 * lerp(lerp(g(X, Y, u, v), g(X + 1, Y, u - 1, v), a), lerp(g(X, Y + 1, u, v - 1), g(X + 1, Y + 1, u - 1, v - 1), a), b);
+  }
+  /* in-place radix-2 FFT of complex numbers stored in re and im; inv = true for the inverse */
+  function fft(re, im, inv) {
+    const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let L = 2; L <= n; L <<= 1) { const H = L >> 1, a = ((inv ? 1 : -1) * TAU) / L, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += L) { let c = 1, s = 0; for (let k = i; k < i + H; k++) { const q = k + H, xr = re[q] * c - im[q] * s, xi = re[q] * s + im[q] * c; re[q] = re[k] - xr; im[q] = im[k] - xi; re[k] += xr; im[k] += xi; const t = c * wr - s * wi; s = c * wi + s * wr; c = t; } } }
+    if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+  /* 2-D FFT of a w×h image (both powers of two) */
+  function fft2(re, im, w, h, inv) {
+    for (let y = 0; y < h; y++) fft(re.subarray(y * w, y * w + w), im.subarray(y * w, y * w + w), inv);
+    const a = new Float64Array(h), b = new Float64Array(h); for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) { a[y] = re[y * w + x]; b[y] = im[y * w + x]; } fft(a, b, inv); for (let y = 0; y < h; y++) { re[y * w + x] = a[y]; im[y * w + x] = b[y]; } }
+  }
+  SI.m = { TAU, clamp, lerp, map, smooth, rng, blur, noise2, fft, fft2, rad: (d) => (d * Math.PI) / 180, deg: (r) => (r * 180) / Math.PI };
 
   /* ---------- storage ---------- */
-  const store = (EMM.store = {
-    get(k, d) { try { const v = localStorage.getItem('emm-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('emm-' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  const store = (SI.store = {
+    get(k, d) { try { const v = localStorage.getItem('si-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('si-' + k, JSON.stringify(v)); } catch { /* private mode */ } },
   });
 
   /* ---------- colour ---------- */
@@ -45,16 +62,16 @@
   const LIGHT = { bg: '#ffffff', grid: '#e6ecf0', line: '#a9b9c3', ink: '#14222f', muted: '#4d5e6b', blue: '#257de0', orange: '#f47230', aqua: '#00b894', yellow: '#f2a600', red: '#ec4647', good: '#0aac23', crit: '#dc3c3d', skin: '#d79c78' };
   const media = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => (document.documentElement.dataset.theme || (media.matches ? 'dark' : 'light')) === 'dark';
-  EMM.scope = DARK;
+  SI.scope = DARK;
   const t0 = store.get('theme'); if (t0) document.documentElement.dataset.theme = t0;
-  const repaint = () => EMM.views.forEach((v) => v.redraw());
+  const repaint = () => SI.views.forEach((v) => v.redraw());
   media.addEventListener('change', repaint);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  EMM.still = () => still.matches;
+  SI.still = () => still.matches;
 
   /* ---------- drawing helpers ---------- */
   const FONT = '"Atkinson Next",Verdana,sans-serif';
-  const D = (EMM.d = {
+  const D = (SI.d = {
     text(g, s, x, y, o = {}) {
       g.font = `${o.weight || 500} ${o.size || 14}px ${o.mono ? '"Atkinson Mono",monospace' : FONT}`;
       g.textAlign = o.align || 'left'; g.textBaseline = o.base || 'middle';
@@ -74,11 +91,6 @@
       D.line(g, [[x1, y1], [x2 - Math.cos(a) * s * 0.7, y2 - Math.sin(a) * s * 0.7]], color, w);
       g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - s * Math.cos(a - 0.45), y2 - s * Math.sin(a - 0.45)); g.lineTo(x2 - s * Math.cos(a + 0.45), y2 - s * Math.sin(a + 0.45)); g.closePath(); g.fillStyle = color; g.fill();
     },
-    /* one robot link: a fat capsule with a joint at its root */
-    link(g, x1, y1, x2, y2, w, fill, joint) {
-      g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.strokeStyle = fill; g.lineWidth = w; g.stroke();
-      D.dot(g, x1, y1, w * 0.3, joint);
-    },
     /* put a w×h grayscale / RGBA buffer on screen */
     buffer(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); return { c, x, img: x.createImageData(w, h), flush() { x.putImageData(this.img, 0, 0); } }; },
   });
@@ -90,7 +102,7 @@
     return out;
   }
   /* line plot with recessive grid, direct labels and a hover crosshair */
-  EMM.plot = function (view, g, box, o) {
+  SI.plot = function (view, g, box, o) {
     const c = view.c, { x, y, w, h } = box, [x0, x1] = o.xr, [y0, y1] = o.yr;
     const X = (v) => x + ((v - x0) / (x1 - x0)) * w, Y = (v) => y + h - ((v - y0) / (y1 - y0)) * h;
     g.save();
@@ -132,7 +144,7 @@
       this.o = o; this.demo = demo; this.scope = !!o.scope; this.w = 0; this.h = 0; this.hover = null;
       this.el = document.createElement('div'); this.el.className = 'view' + (this.scope ? ' scope' : '') + (o.span ? ' span' : '');
       this.cv = document.createElement('canvas'); this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', o.label || demo.title);
-      this.el.append(this.cv); this.g = this.cv.getContext('2d'); EMM.views.add(this);
+      this.el.append(this.cv); this.g = this.cv.getContext('2d'); SI.views.add(this);
       new ResizeObserver(() => this.fit()).observe(this.el);
       this.cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { this.hover = this.at(e); this.redraw(); } });
       this.cv.addEventListener('pointerleave', () => { this.hover = null; this.redraw(); });
@@ -140,9 +152,10 @@
     get c() { return this.scope ? DARK : isDark() ? DARKUI : LIGHT; }
     at(e) { const r = this.cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) * this.w) / r.width, y: ((e.clientY - r.top) * this.h) / r.height }; }
     fit() {
-      const w = Math.round(this.el.clientWidth); if (!w || w === this.w) return;
+      const full = Math.round(this.el.clientWidth); if (!full || full === this._full) return; this._full = full;
+      const w = this.o.keep ? Math.min(full, Math.round((this.o.maxH || 640) * this.o.ratio)) : full; // keep: pictures are never stretched, the canvas gets narrower and is centred
       this.w = w; this.h = Math.round(clamp(w / (this.o.ratio || 1.9), this.o.minH || 0, this.o.maxH || 640));
-      const k = Math.min(window.devicePixelRatio || 1, 2); this.k = k; this.cv.width = w * k; this.cv.height = this.h * k; this.cv.style.height = this.h + 'px';
+      const k = Math.min(window.devicePixelRatio || 1, 2); this.k = k; this.cv.width = w * k; this.cv.height = this.h * k; this.cv.style.height = this.h + 'px'; if (this.o.keep) { this.cv.style.width = w + 'px'; this.cv.style.margin = '0 auto'; }
       if (this.onfit) this.onfit(w, this.h); this.paint();
     }
     redraw() { if (this._q || !this.w) return; this._q = true; requestAnimationFrame(() => { this._q = false; this.paint(); }); }
@@ -152,17 +165,17 @@
       const cv = this.cv; let id = null; cv.classList.add('drag');
       const hit = (e) => { const p = this.at(e); return o.hit ? o.hit(p.x, p.y) : 0; };
       cv.addEventListener('touchstart', (e) => { if (hit(e.touches[0]) !== null) e.preventDefault(); }, { passive: false });
-      cv.addEventListener('pointerdown', (e) => { id = hit(e); if (id === null) return; try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } const p = this.at(e); if (o.start) o.start(id, p.x, p.y); if (o.move) o.move(id, p.x, p.y); this.redraw(); });
-      cv.addEventListener('pointermove', (e) => { if (id === null) return; const p = this.at(e); if (o.move) o.move(id, p.x, p.y); this.redraw(); });
+      cv.addEventListener('pointerdown', (e) => { id = hit(e); if (id === null) return; try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } const p = this.at(e); if (o.start) o.start(id, p.x, p.y); if (o.move) o.move(id, p.x, p.y); this.demo.redraw(); });
+      cv.addEventListener('pointermove', (e) => { if (id === null) return; const p = this.at(e); if (o.move) o.move(id, p.x, p.y); this.demo.redraw(); });
       const up = () => { if (id !== null && o.end) o.end(id); id = null; };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-      if (o.key) { cv.tabIndex = 0; cv.addEventListener('keydown', (e) => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (k) { e.preventDefault(); const s = e.shiftKey ? 4 : 1; o.key(k[0] * s, k[1] * s); this.redraw(); } }); }
+      if (o.key) { cv.tabIndex = 0; cv.addEventListener('keydown', (e) => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (k) { e.preventDefault(); const s = e.shiftKey ? 4 : 1; o.key(k[0] * s, k[1] * s); this.demo.redraw(); } }); }
       return this;
     }
   }
 
   /* ---------- a demo: stage, panel, readouts, goals ---------- */
-  const el = (EMM.el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; });
+  const el = (SI.el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; });
   const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg>', PAUSE = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
   class Demo {
     constructor(fig) {
@@ -212,7 +225,7 @@
     read(...labels) { if (!this.dl) { this.dl = el('dl', 'reads'); this.foot.prepend(this.dl); } const out = labels.map((l) => { const d = el('div'), dd = el('dd', '', '–'); d.append(el('dt', '', l), dd); this.dl.append(d); let last; return { set(s, cls = '') { if (s + cls === last) return; last = s + cls; dd.textContent = s; dd.className = cls; } }; }); return labels.length === 1 ? out[0] : out; }
     say() { const p = el('p', 'say'); this.foot.append(p); let last; return (html) => { if (html !== last) { last = html; p.innerHTML = html; } }; }
   }
-  EMM.demo = (name, fn) => { EMM.demos[name] = fn; };
+  SI.demo = (name, fn) => { SI.demos[name] = fn; };
 
   /* ---------- page furniture ---------- */
   const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg>';
@@ -230,9 +243,14 @@
   }
   function terms() {
     const tip = el('div', 'tip'); tip.setAttribute('role', 'tooltip'); tip.id = 'tip'; tip.hidden = true; document.body.append(tip);
-    const show = (a) => { const g = (EMM.glossary || {})[a.hash.slice(1)]; if (!g) return; tip.textContent = g[1]; tip.hidden = false; const r = a.getBoundingClientRect(); tip.style.left = clamp(r.left, 12, innerWidth - tip.offsetWidth - 12) + scrollX + 'px'; const above = r.top > tip.offsetHeight + 80; tip.style.top = (above ? r.top - tip.offsetHeight - 8 : r.bottom + 8) + scrollY + 'px'; a.setAttribute('aria-describedby', 'tip'); };
+    const show = (a) => { const g = (SI.glossary || {})[a.hash.slice(1)]; if (!g) return; tip.textContent = g[1]; tip.hidden = false; const r = a.getBoundingClientRect(); tip.style.left = clamp(r.left, 12, innerWidth - tip.offsetWidth - 12) + scrollX + 'px'; const above = r.top > tip.offsetHeight + 80; tip.style.top = (above ? r.top - tip.offsetHeight - 8 : r.bottom + 8) + scrollY + 'px'; a.setAttribute('aria-describedby', 'tip'); };
     document.querySelectorAll('a.t').forEach((a) => { a.addEventListener('mouseenter', () => show(a)); a.addEventListener('focus', () => show(a)); a.addEventListener('mouseleave', () => (tip.hidden = true)); a.addEventListener('blur', () => (tip.hidden = true)); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.hidden = true; });
+  }
+  /* every term that belongs to this chapter, straight from the glossary */
+  function termList() {
+    const box = document.querySelector('[data-terms]'); if (!box) return; const page = box.dataset.terms;
+    for (const [id, [t, x, h]] of Object.entries(SI.glossary || {}).filter((e) => e[1][2].startsWith(page)).sort((a, b) => a[1][0].localeCompare(b[1][0]))) { const d = el('div'); d.append(el('dt', '', t), el('dd', '', x)); d.dataset.id = id; box.append(d); void h; }
   }
   function quizzes() {
     document.querySelectorAll('.quiz').forEach((q) => {
@@ -243,17 +261,17 @@
       q.append(end);
     });
   }
-  function counts() { const a = store.get('goals', []); document.querySelectorAll('[data-count]').forEach((e) => { const ids = e.dataset.count.split(' '), n = a.filter((k) => ids.includes(k.split('/')[0])).length; e.textContent = n ? `${n} of ${e.dataset.total} challenges done` : `${e.dataset.total} challenges`; }); }
+  function counts() { const a = store.get('goals', []); document.querySelectorAll('[data-count]').forEach((e) => { const ids = e.dataset.count.split(' '), n = a.filter((k) => ids.includes(k.split('/')[0])).length; e.textContent = n ? `${n} of ${e.dataset.total} exercises done` : `${e.dataset.total} exercises`; }); }
 
   document.addEventListener('DOMContentLoaded', () => {
-    theme(); toc(); terms(); quizzes(); counts();
+    theme(); toc(); terms(); termList(); quizzes(); counts(); const here = document.querySelector('.top nav [aria-current]'); if (here) here.parentNode.scrollLeft = here.offsetLeft - 60;
     const rs = document.querySelector('[data-reset]'); if (rs && store.get('goals', []).length) { rs.hidden = false; rs.onclick = () => { store.set('goals', []); counts(); rs.hidden = true; }; }
     if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false });
     /* build every demo right away, one per task, so the page stops growing before anyone jumps to a section */
-    const land = () => { const t = location.hash && !EMM.touched && EMM.ready && document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({ behavior: 'instant' }); }; // a linked section stays put while fonts and demos settle
+    const land = () => { const t = location.hash && !SI.touched && SI.ready && document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({ behavior: 'instant' }); }; // a linked section stays put while fonts and demos settle
     const figs = [...document.querySelectorAll('[data-demo]')];
-    const next = () => { const e = figs.shift(); if (!e) { EMM.ready = true; land(); return; } const f = EMM.demos[e.dataset.demo]; if (f) { const d = new Demo(e); EMM.live[d.name] = d; d.guard(() => f(d)); d.views.forEach((v) => v.fit()); } setTimeout(next, 0); };
-    ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((k) => addEventListener(k, () => (EMM.touched = true), { once: true, passive: true })); next();
+    const next = () => { const e = figs.shift(); if (!e) { SI.ready = true; land(); return; } const f = SI.demos[e.dataset.demo]; if (f) { const d = new Demo(e); SI.live[d.name] = d; d.guard(() => f(d)); d.views.forEach((v) => v.fit()); } setTimeout(next, 0); };
+    ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((k) => addEventListener(k, () => (SI.touched = true), { once: true, passive: true })); next();
     document.fonts && document.fonts.ready.then(() => { repaint(); land(); }); const ro = new ResizeObserver(land); ro.observe(document.body); setTimeout(() => ro.disconnect(), 4000);
   });
 })();
